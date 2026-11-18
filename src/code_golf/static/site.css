@@ -43,6 +43,7 @@ h1, h2, h3, p { margin: 0; }
 .challenges a { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 9px; padding: 12px; color: var(--muted); background: #fff; border: 1px solid var(--line); border-radius: 9px; overflow-wrap: anywhere; font-weight: 650; }
 .challenges a:hover, .challenges a[aria-current] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 .challenge-index, .solved { color: var(--accent); font: .78rem var(--mono); }
+.solved { margin-left: auto; white-space: nowrap; }
 .panel { border: 1px solid var(--line); border-radius: 13px; background: #fff; padding: clamp(15px, 3vw, 24px); }
 h2 { font-size: 1.32rem; letter-spacing: -.025em; overflow-wrap: anywhere; }
 .prompt, .standings p { margin-top: 8px; line-height: 1.55; color: var(--muted); }
@@ -51,7 +52,8 @@ h2 { font-size: 1.32rem; letter-spacing: -.025em; overflow-wrap: anywhere; }
 h3, .editor-heading output { font: .8rem var(--mono); color: var(--muted); }
 pre, textarea { background: var(--surface); border: 1px solid var(--line); border-radius: 7px; color: inherit; font: .9rem/1.55 var(--mono); }
 pre { padding: 10px; margin: 6px 0 0; overflow: auto; max-height: 210px; }
-.editor-heading, .editor-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.editor-heading, .editor-footer, .editor-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.editor-heading, .editor-footer { justify-content: space-between; }
 .editor-heading label { font-weight: 700; }
 textarea { display: block; width: 100%; resize: vertical; min-height: 122px; padding: 12px; margin: 12px 0; }
 textarea { border-color: var(--field-line); }
@@ -66,10 +68,6 @@ th, td { text-align: left; border-bottom: 1px solid var(--line); padding: 8px 5p
 td:first-child, thead { color: var(--muted); }
 th:last-child, td:last-child { text-align: right; }
 .score { color: var(--accent); font-family: var(--mono); }
-.progress-title { margin-top: 17px; }
-.progress-list { list-style: none; margin: 5px 0 0; padding: 0; }
-.progress-list li { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line); padding: 8px 0; font-size: .88rem; }
-.progress-list li span:last-child { flex-shrink: 0; color: var(--muted); }
 .account { max-width: 450px; margin: 45px auto; }
 .account h1 { margin: 16px 0; font-size: 2.25rem; letter-spacing: -.04em; }
 .account form { display: grid; gap: 10px; }

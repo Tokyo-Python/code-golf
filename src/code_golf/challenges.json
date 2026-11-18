@@ -30,5 +30,70 @@
       {"args": [1], "expected": [1]},
       {"args": [16], "expected": [1, 2, "Fizz", 4, "Buzz", "Fizz", 7, 8, "Fizz", "Buzz", 11, "Fizz", 13, 14, "FizzBuzz", 16]}
     ]
+  },
+  {
+    "id": "add",
+    "title": "Two to Tango",
+    "prompt": "Write f(a, b) to return the sum of the integers a and b as an integer.",
+    "example": {"args": [2, 3], "expected": 5},
+    "tests": [
+      {"args": [-8, 3], "expected": -5},
+      {"args": [9, -9], "expected": 0}
+    ]
+  },
+  {
+    "id": "even",
+    "title": "Even Odds",
+    "prompt": "Write f(n) to return True if the integer n is even, and False otherwise.",
+    "example": {"args": [8], "expected": true},
+    "tests": [
+      {"args": [-3], "expected": false},
+      {"args": [0], "expected": true},
+      {"args": [-12], "expected": true}
+    ]
+  },
+  {
+    "id": "vowels",
+    "title": "Vowel Count",
+    "prompt": "Write f(s) to return how many characters in the string s are English vowels (a, e, i, o, u). Count both uppercase and lowercase.",
+    "example": {"args": ["Tokyo"], "expected": 2},
+    "tests": [
+      {"args": ["AEIOU"], "expected": 5},
+      {"args": ["rhythm"], "expected": 0},
+      {"args": ["A b É a"], "expected": 2}
+    ]
+  },
+  {
+    "id": "spread",
+    "title": "The Spread",
+    "prompt": "Write f(xs) to return the largest minus the smallest integer in the nonempty list xs.",
+    "example": {"args": [[4, 9, 2]], "expected": 7},
+    "tests": [
+      {"args": [[-8, -2, -3]], "expected": 6},
+      {"args": [[5]], "expected": 0},
+      {"args": [[3, 3]], "expected": 0}
+    ]
+  },
+  {
+    "id": "palindrome",
+    "title": "Mirror Check",
+    "prompt": "Write f(s) to return True if the string s reads the same backward and forward, and False otherwise. Compare characters exactly, including case and spaces.",
+    "example": {"args": ["level"], "expected": true},
+    "tests": [
+      {"args": ["Level"], "expected": false},
+      {"args": [""], "expected": true},
+      {"args": [" 東京京東 "], "expected": true}
+    ]
+  },
+  {
+    "id": "digit-sum",
+    "title": "Digit Sum",
+    "prompt": "Write f(n) to return the sum of the decimal digits of the nonnegative integer n.",
+    "example": {"args": [305], "expected": 8},
+    "tests": [
+      {"args": [0], "expected": 0},
+      {"args": [99999], "expected": 45},
+      {"args": [1002], "expected": 3}
+    ]
   }
 ]

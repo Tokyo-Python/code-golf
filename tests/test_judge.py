@@ -32,6 +32,12 @@ def docker_image():
             "fizzbuzz",
             "f=lambda n:['Fizz'*(i%3==0)+'Buzz'*(i%5==0) or i for i in range(1,n+1)]",
         ),
+        ("add", "f=lambda a,b:a+b"),
+        ("even", "f=lambda n:n%2==0"),
+        ("vowels", "f=lambda s:sum(c in 'aeiouAEIOU' for c in s)"),
+        ("spread", "f=lambda xs:max(xs)-min(xs)"),
+        ("palindrome", "f=lambda s:s==s[::-1]"),
+        ("digit-sum", "f=lambda n:sum(map(int,str(n)))"),
     ],
 )
 def test_sample_challenges(docker_image, challenge_id, source):

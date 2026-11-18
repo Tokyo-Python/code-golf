@@ -3,6 +3,7 @@ if (editor) {
   const source = editor.querySelector("textarea");
   const count = editor.querySelector("[data-byte-count]");
   const button = editor.querySelector("[data-submit]");
+  const restore = editor.querySelector("[data-restore-best]");
   const encoder = new TextEncoder();
   const updateCount = () => {
     const bytes = encoder.encode(source.value).length;
@@ -10,6 +11,11 @@ if (editor) {
   };
   source.addEventListener("input", updateCount);
   updateCount();
+  restore?.addEventListener("click", () => {
+    source.value = JSON.parse(restore.dataset.restoreBest);
+    updateCount();
+    source.focus();
+  });
   if (button) {
     const originalLabel = button.innerHTML;
     editor.addEventListener("submit", () => {

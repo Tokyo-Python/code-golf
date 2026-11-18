@@ -15,6 +15,7 @@ from flask import (
     abort,
     flash,
     g,
+    make_response,
     redirect,
     render_template,
     request,
@@ -27,7 +28,8 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from .judge import MAX_ARGS, MAX_OUTPUT, JudgeUnavailable, judge
 from .submission_runner import encode_value, is_supported_value
 
-MAX_SOURCE = 8192
+UNSOLVED_SCORE = 1000
+MAX_SOURCE = UNSOLVED_SCORE - 1
 
 
 class EventPasscodeMissing(Exception):
@@ -36,8 +38,8 @@ class EventPasscodeMissing(Exception):
 
 def load_challenges(path):
     challenges = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(challenges, list) or len(challenges) != 3:
-        raise ValueError("Supply exactly three challenges.")
+    if not isinstance(challenges, list) or not challenges:
+        raise ValueError("Supply at least one challenge.")
     ids = set()
     for challenge in challenges:
         identifier = challenge["id"]
@@ -129,6 +131,7 @@ def create_app(challenge_file=None, database=None, secure_cookie=False):
 
     with app.app_context(), db() as connection:
         connection.executescript("""
+            BEGIN IMMEDIATE;
             CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS players (
                 id INTEGER PRIMARY KEY,
@@ -139,9 +142,20 @@ def create_app(challenge_file=None, database=None, secure_cookie=False):
                 player_id INTEGER NOT NULL REFERENCES players(id),
                 revision TEXT NOT NULL,
                 bytes INTEGER NOT NULL,
+                source TEXT,
+                PRIMARY KEY (player_id, revision)
+            );
+            CREATE TABLE IF NOT EXISTS latest_submissions (
+                player_id INTEGER NOT NULL REFERENCES players(id),
+                revision TEXT NOT NULL,
+                source TEXT NOT NULL,
                 PRIMARY KEY (player_id, revision)
             );
         """)
+        if "source" not in {
+            row["name"] for row in connection.execute("PRAGMA table_info(scores)")
+        }:
+            connection.execute("ALTER TABLE scores ADD COLUMN source TEXT")
         connection.execute(
             "INSERT OR IGNORE INTO settings VALUES ('session_secret', ?)",
             (secrets.token_hex(32),),
@@ -169,55 +183,84 @@ def create_app(challenge_file=None, database=None, secure_cookie=False):
         return render_template("event_access.html")
 
     revisions = [challenge["revision"] for challenge in challenges.values()]
+    hole_count = len(revisions)
+    revision_parameters = ", ".join("?" for _ in revisions)
 
-    def dashboard(challenge, source="", **kwargs):
+    def dashboard(challenge, source=None, **kwargs):
         scores = db().execute(
-            """
-            SELECT name, s.revision, s.bytes FROM players
-            JOIN scores AS s ON s.player_id = players.id
-            WHERE s.revision IN (?, ?, ?)
+            f"""
+            SELECT players.name, s.revision, s.bytes FROM players
+            LEFT JOIN scores AS s ON s.player_id = players.id
+                AND s.revision IN ({revision_parameters})
         """,
             revisions,
         )
         players = {}
         for row in scores:
-            players.setdefault(row["name"], {})[row["revision"]] = row["bytes"]
-        finishers = sorted(
+            player_scores = players.setdefault(row["name"], {})
+            if row["revision"] is not None:
+                player_scores[row["revision"]] = row["bytes"]
+        standings = sorted(
             (
-                (name, sum(scores.values()))
+                (
+                    name,
+                    sum(scores.values()) + (hole_count - len(scores)) * UNSOLVED_SCORE,
+                    len(scores),
+                )
                 for name, scores in players.items()
-                if len(scores) == 3
             ),
             key=lambda entry: (entry[1], entry[0].casefold()),
         )
-        progress = sorted(
-            (
-                (name, len(scores))
-                for name, scores in players.items()
-                if len(scores) < 3
-            ),
-            key=lambda entry: (-entry[1], entry[0].casefold()),
-        )
         single = sorted(
             (
-                (name, scores[challenge["revision"]])
+                (name, scores[challenge["revision"]], None)
                 for name, scores in players.items()
                 if challenge["revision"] in scores
             ),
             key=lambda entry: (entry[1], entry[0].casefold()),
         )
         personal = players.get(session.get("name"), {})
-        return render_template(
-            "index.html",
-            challenges=challenges.values(),
-            challenge=challenge,
-            source=source,
-            finishers=finishers,
-            progress=progress,
-            single=single,
-            personal=personal,
-            **kwargs,
+        best_source = None
+        if player_id := session.get("player_id"):
+            params = (player_id, challenge["revision"])
+            latest = (
+                db()
+                .execute(
+                    "SELECT source FROM latest_submissions WHERE player_id = ? AND revision = ?",
+                    params,
+                )
+                .fetchone()
+            )
+            best = (
+                db()
+                .execute(
+                    "SELECT source FROM scores WHERE player_id = ? AND revision = ?",
+                    params,
+                )
+                .fetchone()
+            )
+            if source is None and latest is not None:
+                source = latest["source"]
+            if best is not None:
+                best_source = best["source"]
+        response = make_response(
+            render_template(
+                "index.html",
+                challenges=challenges.values(),
+                challenge=challenge,
+                source=source or "",
+                best_source=best_source,
+                standings=standings,
+                hole_count=hole_count,
+                unsolved_score=UNSOLVED_SCORE,
+                max_source=MAX_SOURCE,
+                single=single,
+                personal=personal,
+                **kwargs,
+            )
         )
+        response.cache_control.no_store = True
+        return response
 
     @app.get("/")
     @app.get("/challenge/<identifier>")
@@ -293,6 +336,15 @@ def create_app(challenge_file=None, database=None, secure_cookie=False):
                 source,
                 error=f"Enter valid Python source up to {MAX_SOURCE} bytes.",
             ), 400
+        player_id, revision = session["player_id"], challenge["revision"]
+        with db() as connection:
+            connection.execute(
+                """
+                INSERT INTO latest_submissions (player_id, revision, source) VALUES (?, ?, ?)
+                ON CONFLICT (player_id, revision) DO UPDATE SET source = excluded.source
+                """,
+                (player_id, revision, source),
+            )
         if not judge_slots.acquire(blocking=False):
             return dashboard(
                 challenge, source, error="Judge is busy. Please retry."
@@ -312,11 +364,13 @@ def create_app(challenge_file=None, database=None, secure_cookie=False):
         with db() as connection:
             result = connection.execute(
                 """
-                INSERT INTO scores (player_id, revision, bytes) VALUES (?, ?, ?)
-                ON CONFLICT (player_id, revision) DO UPDATE SET bytes = excluded.bytes
+                INSERT INTO scores (player_id, revision, bytes, source) VALUES (?, ?, ?, ?)
+                ON CONFLICT (player_id, revision) DO UPDATE
+                SET bytes = excluded.bytes, source = excluded.source
                 WHERE excluded.bytes < scores.bytes
+                   OR (excluded.bytes = scores.bytes AND scores.source IS NULL)
             """,
-                (session["player_id"], challenge["revision"], size),
+                (player_id, revision, size, source),
             )
         message = (
             "Personal best recorded."

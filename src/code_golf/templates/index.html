@@ -1,16 +1,17 @@
 {% extends "base.html" %}
-{% macro ranking(entries, label) %}
+{% macro ranking(entries, label, hole_count=none) %}
   <table>
     <thead>
       <tr>
         <th scope="col">Rank</th>
         <th scope="col">Player</th>
+        {% if hole_count is not none %}<th scope="col">Solved</th>{% endif %}
         <th scope="col">{{ label }}</th>
       </tr>
     </thead>
     <tbody>
       {% set ranked = namespace(score=none, place=0) %}
-      {% for name, score in entries %}
+      {% for name, score, solved in entries %}
         {% if score != ranked.score %}
           {% set ranked.place = loop.index %}
           {% set ranked.score = score %}
@@ -18,6 +19,7 @@
         <tr>
           <td>{{ ranked.place }}</td>
           <th scope="row">{{ name }}</th>
+          {% if hole_count is not none %}<td>{{ solved }}/{{ hole_count }}</td>{% endif %}
           <td class="score">{{ score }}</td>
         </tr>
       {% endfor %}
@@ -27,17 +29,19 @@
 {% block body %}
   <section class="intro">
     <h1>Code Golf<span>.</span></h1>
-    <p>Three Python challenges. The fewest bytes wins.</p>
+    <p>{{ hole_count }} {{ "Python hole" if hole_count == 1 else "Python holes" }}. Lowest score wins.</p>
   </section>
   <div class="workspace">
     <div class="play">
-      <nav class="challenges" aria-label="Challenges">
+      <nav class="challenges" aria-label="Scorecard">
         {% for item in challenges %}
           <a href="{{ url_for('index', identifier=item.id) }}"
              {% if item.id == challenge.id %}aria-current="page"{% endif %}>
             <span class="challenge-index">{{ '%02d'|format(loop.index) }}</span>
             <span>{{ item.title }}</span>
-            {% if item.revision in personal %}<span class="solved" aria-label="Solved">✓</span>{% endif %}
+            {% if item.revision in personal %}
+              <span class="solved">{{ personal[item.revision] }} bytes</span>
+            {% endif %}
           </a>
         {% endfor %}
       </nav>
@@ -74,11 +78,18 @@
           {% if error %}<p class="feedback error" role="alert">{{ error }}</p>{% endif %}
           {% for message in get_flashed_messages() %}<p class="feedback" role="status">{{ message }}</p>{% endfor %}
           <div class="editor-footer">
-            <p>{% if challenge.revision in personal %}Personal best · {{ personal[challenge.revision] }} bytes{% else %}Scored in UTF-8 bytes{% endif %}</p>
+            <p>{% if challenge.revision in personal %}Personal best · {{ personal[challenge.revision] }} bytes{% else %}Up to {{ max_source }} UTF-8 bytes{% endif %}</p>
             {% if session.player_id %}
-              <button class="button"
-                      type="submit"
-                      data-submit>Submit solution <span aria-hidden="true">→</span></button>
+              <div class="editor-actions">
+                {% if best_source is not none %}
+                  <button class="quiet"
+                          type="button"
+                          data-restore-best="{{ best_source | tojson | forceescape }}">Restore best code</button>
+                {% endif %}
+                <button class="button"
+                        type="submit"
+                        data-submit>Submit solution <span aria-hidden="true">→</span></button>
+              </div>
             {% else %}
               <a class="button"
                  href="{{ url_for('account', action='register') }}">Register to submit <span aria-hidden="true">→</span></a>
@@ -90,15 +101,9 @@
     <aside class="board" aria-label="Leaderboard">
       <section class="panel standings">
         <h2>Leaderboard</h2>
-        <p>Combined best scores after all three solves.</p>
-        {% if finishers %}{{ ranking(finishers, 'Bytes') }}{% else %}
-          <div class="empty">No finishers yet.</div>
-        {% endif %}
-        {% if progress %}
-          <h3 class="progress-title">In progress</h3>
-          <ul class="progress-list">
-            {% for name, solved in progress %}<li><span>{{ name }}</span><span>{{ solved }}/3 solved</span></li>{% endfor %}
-          </ul>
+        <p>{{ "{:,}".format(unsolved_score) }} points per unsolved hole. Solved holes score their best byte count.</p>
+        {% if standings %}{{ ranking(standings, "Score", hole_count) }}{% else %}
+          <div class="empty">No teams registered yet.</div>
         {% endif %}
       </section>
       <section class="panel standings">

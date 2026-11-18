@@ -1,6 +1,6 @@
 # Tokyo Python Code Golf
 
-Players register, submit Python programs, and compete to solve three challenges in the fewest UTF-8 bytes.
+Players register, submit Python programs, and compete for the lowest score in a nine-hole Python round.
 
 ## Run the meetup
 
@@ -26,15 +26,17 @@ For a meetup LAN, start with `uv run code-golf --host 0.0.0.0` and share the hos
 
 The app saves accounts and best scores in `instance/contest.sqlite3` by default. Pass `--database path/to/contest.sqlite3` to use another file, for example when starting a fresh event.
 
-## Set the three challenges
+## Set the holes
 
-Copy [the sample challenge set](src/code_golf/challenges.json) to your own JSON file and start the app with `uv run code-golf --challenges path/to/challenges.json`. Configure exactly three entries. Each needs a unique lowercase slug in `id`, a `title`, a `prompt`, a public `example`, and between one and eight hidden `tests`. Restart the app after changing the file. Changing a challenge's definition starts a fresh scoreboard for that challenge.
+Copy [the sample challenge set](src/code_golf/challenges.json) to your own JSON file and start the app with `uv run code-golf --challenges path/to/challenges.json`. The sample round has nine holes. Custom rounds can use any nonempty list of challenges. Each needs a unique lowercase slug in `id`, a `title`, a `prompt`, a public `example`, and between one and eight hidden `tests`. Restart the app after changing the file. Changing a challenge's definition starts a fresh scoreboard for that challenge.
 
 Write each prompt as a request to define `f` and state its argument constraints and return type. Each example or test has an `args` array and an `expected` return value. For example, `{"args": [7], "expected": 14}` checks that `f(7)` returns the integer `14`. Use `[2, 3]` for two arguments, `[[2, 3]]` for one list argument, or `[]` for no arguments. Supported values are integers, strings, booleans, lists of supported values, and JSON `null` for Python `None`.
 
 Both `def f(...):` and `f = lambda ...` work. The judge calls the function separately for the example and each hidden case. It checks the return value and its type, including the type and order of list entries. Printed output is ignored. Expected answers stay on the host. Convert any old challenge file from `input` and `output` to `args` and `expected` before using it.
 
-The server normalizes source line endings to LF and counts every UTF-8 byte, including the function definition, imports, type hints, spaces, and final newlines. The board keeps each player's lowest accepted score per challenge. Once a player solves all three, the overall board ranks them by the sum of their three best scores. Equal scores share a rank.
+The server normalizes source line endings to LF and counts every UTF-8 byte, including the function definition, imports, type hints, spaces, and final newlines. The submission limit is 999 bytes. An unsolved hole costs 1,000 points, so a team starts a nine-hole round with 9,000 points. Solved holes contribute the team's shortest accepted byte count. The leaderboard includes every registered team, orders by total score from lowest to highest, and gives equal scores the same rank. Scores recorded before the 999-byte limit keep their original byte count.
+
+The editor reopens the team's latest submission for each challenge, even if judging failed. **Restore best code** loads the team's shortest accepted code into the editor without submitting it. Both versions are private to the signed-in team and stored in the contest database. Existing scores from before code was saved stay on the leaderboard. To attach code to one of those scores, submit a solution that matches or improves it.
 
 ## Development checks
 
