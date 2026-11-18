@@ -32,12 +32,36 @@ def docker_image():
             "fizzbuzz",
             "f=lambda n:['Fizz'*(i%3==0)+'Buzz'*(i%5==0) or i for i in range(1,n+1)]",
         ),
-        ("add", "f=lambda a,b:a+b"),
-        ("even", "f=lambda n:n%2==0"),
-        ("vowels", "f=lambda s:sum(c in 'aeiouAEIOU' for c in s)"),
-        ("spread", "f=lambda xs:max(xs)-min(xs)"),
-        ("palindrome", "f=lambda s:s==s[::-1]"),
-        ("digit-sum", "f=lambda n:sum(map(int,str(n)))"),
+        (
+            "rotate",
+            "def f(xs,k):\n if not xs:return []\n k%=len(xs)\n return xs[k:]+xs[:k]",
+        ),
+        ("transpose", "f=lambda rows:list(map(list,zip(*rows)))"),
+        ("singletons", "f=lambda xs:[x for x in xs if xs.count(x)==1]"),
+        (
+            "runs",
+            "from itertools import groupby\ndef f(s):\n return [[char,len(list(run))] for char,run in groupby(s)]",
+        ),
+        (
+            "brackets",
+            "def f(s):\n"
+            " stack=[]\n"
+            " pairs={')':'(',']':'[','}':'{'}\n"
+            " for char in s:\n"
+            "  if char not in pairs:stack.append(char)\n"
+            "  elif not stack or stack.pop()!=pairs[char]:return False\n"
+            " return not stack",
+        ),
+        (
+            "intervals",
+            "def f(intervals):\n"
+            " merged=[]\n"
+            " for start,end in sorted(intervals):\n"
+            "  if merged and start<=merged[-1][1]:\n"
+            "   merged[-1][1]=max(end,merged[-1][1])\n"
+            "  else:merged.append([start,end])\n"
+            " return merged",
+        ),
     ],
 )
 def test_sample_challenges(docker_image, challenge_id, source):
