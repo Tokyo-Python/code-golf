@@ -1,0 +1,227 @@
+import argparse
+import hashlib
+import hmac
+import json
+import re
+import secrets
+import sqlite3
+from pathlib import Path
+from threading import BoundedSemaphore
+
+from flask import (
+    Flask, abort, flash, g, redirect, render_template, request, session, url_for,
+)
+from waitress import serve
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from .judge import MAX_OUTPUT, JudgeUnavailable, judge
+
+MAX_SOURCE = 8192
+
+
+def load_challenges(path):
+    challenges = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(challenges, list) or len(challenges) != 3:
+        raise ValueError("Supply exactly three challenges.")
+    ids = set()
+    for challenge in challenges:
+        identifier = challenge["id"]
+        if not re.fullmatch(r"[a-z0-9-]+", identifier) or identifier in ids:
+            raise ValueError("Challenge IDs must be unique lowercase slugs.")
+        ids.add(identifier)
+        for key in ("title", "prompt"):
+            if not isinstance(challenge[key], str) or not challenge[key].strip():
+                raise ValueError(f"{identifier} needs a {key}.")
+        tests = challenge["tests"]
+        if not isinstance(tests, list) or not 1 <= len(tests) <= 8:
+            raise ValueError(f"{identifier} needs one to eight hidden tests.")
+        for case in [challenge["example"], *tests]:
+            if any(not isinstance(case[key], str) for key in ("input", "output")):
+                raise ValueError(f"{identifier} test inputs and outputs must be strings.")
+            if len(case["input"].encode()) > 4096 or len(case["output"].encode()) > MAX_OUTPUT:
+                raise ValueError(f"{identifier} has an oversized test case.")
+        canonical = json.dumps(challenge, sort_keys=True).encode()
+        challenge["revision"] = hashlib.sha256(canonical).hexdigest()
+    return {challenge["id"]: challenge for challenge in challenges}
+
+
+def create_app(challenge_file=None, database=None, secure_cookie=False):
+    app = Flask(__name__)
+    app.config.update(
+        MAX_CONTENT_LENGTH=65_536,
+        SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=secure_cookie,
+    )
+    challenges = load_challenges(
+        Path(challenge_file) if challenge_file else Path(__file__).with_name("challenges.json")
+    )
+    database = Path(database) if database else Path.cwd() / "instance" / "contest.sqlite3"
+    database.parent.mkdir(parents=True, exist_ok=True)
+    judge_slots = BoundedSemaphore(2)
+
+    @app.before_request
+    def prepare_request():
+        if request.method == "POST":
+            token = session.get("csrf", "")
+            submitted = request.form.get("csrf", "")
+            if not token or not hmac.compare_digest(token.encode(), submitted.encode()):
+                abort(400)
+        else:
+            session.setdefault("csrf", secrets.token_urlsafe(32))
+
+    def db():
+        if "db" not in g:
+            g.db = sqlite3.connect(database)
+            g.db.row_factory = sqlite3.Row
+            g.db.execute("PRAGMA foreign_keys = ON")
+        return g.db
+
+    @app.teardown_appcontext
+    def close_db(error):
+        connection = g.pop("db", None)
+        if connection is not None:
+            connection.close()
+
+    with app.app_context(), db() as connection:
+        connection.executescript("""
+            CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS players (
+                id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                password TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS scores (
+                player_id INTEGER NOT NULL REFERENCES players(id),
+                revision TEXT NOT NULL,
+                bytes INTEGER NOT NULL,
+                PRIMARY KEY (player_id, revision)
+            );
+        """)
+        connection.execute(
+            "INSERT OR IGNORE INTO settings VALUES ('session_secret', ?)",
+            (secrets.token_hex(32),),
+        )
+        app.secret_key = connection.execute(
+            "SELECT value FROM settings WHERE name = 'session_secret'"
+        ).fetchone()[0]
+
+    revisions = [challenge["revision"] for challenge in challenges.values()]
+
+    def dashboard(challenge, source="", **kwargs):
+        scores = db().execute("""
+            SELECT name, s.revision, s.bytes FROM players
+            JOIN scores AS s ON s.player_id = players.id
+            WHERE s.revision IN (?, ?, ?)
+        """, revisions)
+        players = {}
+        for row in scores:
+            players.setdefault(row["name"], {})[row["revision"]] = row["bytes"]
+        finishers = sorted(
+            ((name, sum(scores.values())) for name, scores in players.items() if len(scores) == 3),
+            key=lambda entry: (entry[1], entry[0].casefold()),
+        )
+        progress = sorted(
+            ((name, len(scores)) for name, scores in players.items() if len(scores) < 3),
+            key=lambda entry: (-entry[1], entry[0].casefold()),
+        )
+        single = sorted(
+            ((name, scores[challenge["revision"]]) for name, scores in players.items()
+             if challenge["revision"] in scores),
+            key=lambda entry: (entry[1], entry[0].casefold()),
+        )
+        personal = players.get(session.get("name"), {})
+        return render_template(
+            "index.html", challenges=challenges.values(), challenge=challenge,
+            source=source, finishers=finishers, progress=progress, single=single,
+            personal=personal, **kwargs,
+        )
+
+    @app.get("/")
+    @app.get("/challenge/<identifier>")
+    def index(identifier=None):
+        challenge = challenges.get(identifier or next(iter(challenges)))
+        if challenge is None:
+            abort(404)
+        return dashboard(challenge)
+
+    @app.route("/account/<action>", methods=["GET", "POST"])
+    def account(action):
+        if action not in ("register", "login"):
+            abort(404)
+        error = None
+        name = ""
+        if request.method == "POST":
+            name = request.form.get("name", "").strip()
+            password = request.form.get("password", "")
+            if action == "register":
+                if not re.fullmatch(r"[A-Za-z0-9_ -]{2,24}", name):
+                    error = "Use 2–24 letters, digits, spaces, hyphens or underscores."
+                elif not 8 <= len(password) <= 128:
+                    error = "Use a password of 8–128 characters."
+                else:
+                    try:
+                        with db() as connection:
+                            connection.execute(
+                                "INSERT INTO players (name, password) VALUES (?, ?)",
+                                (name, generate_password_hash(password)),
+                            )
+                    except sqlite3.IntegrityError:
+                        error = "That name is already registered."
+            if not error:
+                player = db().execute("SELECT * FROM players WHERE name = ?", (name,)).fetchone()
+                if player and len(password) <= 128 and check_password_hash(player["password"], password):
+                    session.clear()
+                    session.update(player_id=player["id"], name=player["name"])
+                    return redirect(url_for("index"))
+                error = "Name or password is incorrect."
+        return render_template("account.html", action=action, name=name, error=error)
+
+    @app.post("/logout")
+    def logout():
+        session.clear()
+        return redirect(url_for("index"))
+
+    @app.post("/challenge/<identifier>/submit")
+    def submit(identifier):
+        challenge = challenges.get(identifier)
+        if challenge is None:
+            abort(404)
+        if "player_id" not in session:
+            return redirect(url_for("account", action="login"))
+        source = request.form.get("source", "").replace("\r\n", "\n").replace("\r", "\n")
+        size = len(source.encode("utf-8"))
+        if not source.strip() or "\0" in source or size > MAX_SOURCE:
+            return dashboard(challenge, source, error=f"Enter valid Python source up to {MAX_SOURCE} bytes."), 400
+        if not judge_slots.acquire(blocking=False):
+            return dashboard(challenge, source, error="Judge is busy. Please retry."), 503
+        try:
+            error = judge(source, [challenge["example"], *challenge["tests"]])
+        except JudgeUnavailable:
+            return dashboard(challenge, source, error="The judge is unavailable. Please tell the organizer."), 503
+        finally:
+            judge_slots.release()
+        if error:
+            return dashboard(challenge, source, error=error), 422
+        with db() as connection:
+            result = connection.execute("""
+                INSERT INTO scores (player_id, revision, bytes) VALUES (?, ?, ?)
+                ON CONFLICT (player_id, revision) DO UPDATE SET bytes = excluded.bytes
+                WHERE excluded.bytes < scores.bytes
+            """, (session["player_id"], challenge["revision"], size))
+        message = "Personal best recorded." if result.rowcount else "Your personal best stands."
+        flash(f"Accepted · {size} bytes. {message}")
+        return redirect(url_for("index", identifier=identifier))
+
+    return app
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Run the meetup code-golf app.")
+    parser.add_argument("--challenges", help="Path to a JSON challenge set")
+    parser.add_argument("--database", help="Path to the SQLite contest database")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--secure-cookie", action="store_true", help="Require HTTPS for session cookies")
+    options = parser.parse_args()
+    app = create_app(options.challenges, options.database, options.secure_cookie)
+    serve(app, host=options.host, port=options.port, max_request_body_size=65_536)

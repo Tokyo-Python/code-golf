@@ -1,0 +1,23 @@
+[
+  {
+    "id": "double",
+    "title": "Double Take",
+    "prompt": "Read an integer and print twice its value.",
+    "example": {"input": "7\n", "output": "14\n"},
+    "tests": [{"input": "-13\n", "output": "-26\n"}, {"input": "0\n", "output": "0\n"}, {"input": "1024\n", "output": "2048\n"}]
+  },
+  {
+    "id": "reverse",
+    "title": "Backwards",
+    "prompt": "Read one line of text and print the line in reverse. Preserve any spaces.",
+    "example": {"input": "tokyo\n", "output": "oykot\n"},
+    "tests": [{"input": "golf\n", "output": "flog\n"}, {"input": "  a b\n", "output": "b a  \n"}, {"input": "東京\n", "output": "京東\n"}]
+  },
+  {
+    "id": "fizzbuzz",
+    "title": "FizzBuzz",
+    "prompt": "Read a positive integer n. Print the numbers from 1 through n, one per line. Use Fizz for multiples of 3, Buzz for multiples of 5, and FizzBuzz for multiples of both.",
+    "example": {"input": "5\n", "output": "1\n2\nFizz\n4\nBuzz\n"},
+    "tests": [{"input": "1\n", "output": "1\n"}, {"input": "16\n", "output": "1\n2\nFizz\n4\nBuzz\nFizz\n7\n8\nFizz\nBuzz\n11\nFizz\n13\n14\nFizzBuzz\n16\n"}]
+  }
+]
