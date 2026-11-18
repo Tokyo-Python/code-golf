@@ -20,7 +20,7 @@ uv run code-golf
 
 Share the event passcode with attendees. They enter it before accessing the challenges, leaderboard, or account forms, then register or sign in with their own credentials. The app requires a nonempty passcode at startup, and a process environment variable of the same name takes precedence over `.env`. On a VPS, set the service working directory to the directory containing `.env`. To rotate the passcode, edit `.env` and restart the app. Existing browser sessions will need to unlock the event again.
 
-Open `http://127.0.0.1:8000`. The web app uses the project's Python 3.15 runtime. Submissions run with Python 3.13 in Docker. Run the app on a dedicated Docker host when judging attendee code. Each test gets a fresh container with networking disabled, a read-only filesystem, no host mounts, and limits on runtime, output, CPU, memory, and processes.
+Open `http://127.0.0.1:8000`. Both the web app and the Docker judge use Python 3.13 by default. Run the app on a dedicated Docker host when judging attendee code. Each test gets a fresh container with networking disabled, a read-only filesystem, no host mounts, and limits on runtime, output, CPU, memory, and processes.
 
 For a meetup LAN, start with `uv run code-golf --host 0.0.0.0` and share the host's LAN address and port 8000. Keep direct HTTP on a trusted network. If serving over the internet, put the app behind an HTTPS reverse proxy and start it with `--secure-cookie`.
 

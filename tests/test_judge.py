@@ -19,7 +19,7 @@ def docker_image():
             capture_output=True,
             timeout=5,
         )
-    except OSError, subprocess.SubprocessError:
+    except (OSError, subprocess.SubprocessError):
         pytest.skip("Docker and the judge image are required")
 
 
