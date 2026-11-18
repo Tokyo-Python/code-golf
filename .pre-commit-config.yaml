@@ -1,0 +1,24 @@
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: Ruff lint
+        entry: uv run --locked ruff check
+        language: system
+        types: [python]
+      - id: ruff-format
+        name: Ruff format
+        entry: uv run --locked ruff format
+        language: system
+        types: [python]
+      - id: djlint
+        name: djLint Jinja format
+        entry: uv run --locked djlint --reformat
+        language: system
+        files: ^src/code_golf/templates/.*\.html$
+      - id: pyrefly
+        name: Pyrefly type check
+        entry: uv run --locked pyrefly check
+        language: system
+        files: '(^src/.*\.py$|^pyproject\.toml$|^uv\.lock$)'
+        pass_filenames: false

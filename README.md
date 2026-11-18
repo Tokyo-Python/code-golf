@@ -25,3 +25,10 @@ Copy [the sample challenge set](src/code_golf/challenges.json) to your own JSON 
 Submissions read from standard input and print to standard output. The judge checks the example and every hidden test. It allows one optional final newline in output and otherwise compares exact bytes, including spaces.
 
 The server normalizes source line endings to LF and counts every UTF-8 byte, including spaces and final newlines. The board keeps each player's lowest accepted score per challenge. Once a player solves all three, the overall board ranks them by the sum of their three best scores. Equal scores share a rank.
+
+## Development checks
+
+Run `uv sync` and then `uv run prek install` once per checkout to enable the Git hook.
+Run `uv run prek run --all-files` to check the whole project.
+
+Ruff lints and formats Python, Pyrefly checks the source tree, and djLint formats the Jinja templates. When a formatter changes files during a commit, review and stage the changes before retrying.

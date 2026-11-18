@@ -1,7 +1,13 @@
 {% extends "base.html" %}
 {% macro ranking(entries, label) %}
   <table>
-    <thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">{{ label }}</th></tr></thead>
+    <thead>
+      <tr>
+        <th scope="col">Rank</th>
+        <th scope="col">Player</th>
+        <th scope="col">{{ label }}</th>
+      </tr>
+    </thead>
     <tbody>
       {% set ranked = namespace(score=none, place=0) %}
       {% for name, score in entries %}
@@ -9,78 +15,98 @@
           {% set ranked.place = loop.index %}
           {% set ranked.score = score %}
         {% endif %}
-        <tr><td>{{ ranked.place }}</td><th scope="row">{{ name }}</th><td class="score">{{ score }}</td></tr>
+        <tr>
+          <td>{{ ranked.place }}</td>
+          <th scope="row">{{ name }}</th>
+          <td class="score">{{ score }}</td>
+        </tr>
       {% endfor %}
     </tbody>
   </table>
 {% endmacro %}
 {% block body %}
-<section class="intro">
-  <h1>Code Golf<span>.</span></h1>
-  <p>Three Python challenges. The fewest bytes wins.</p>
-</section>
-<div class="workspace">
-  <div class="play">
-    <nav class="challenges" aria-label="Challenges">
-      {% for item in challenges %}
-        <a href="{{ url_for('index', identifier=item.id) }}"
-           {% if item.id == challenge.id %}aria-current="page"{% endif %}>
-          <span class="challenge-index">{{ '%02d'|format(loop.index) }}</span>
-          <span>{{ item.title }}</span>
-          {% if item.revision in personal %}<span class="solved" aria-label="Solved">✓</span>{% endif %}
-        </a>
-      {% endfor %}
-    </nav>
-    <section class="panel problem">
-      <h2>{{ challenge.title }}</h2>
-      <p class="prompt">{{ challenge.prompt }}</p>
-      <div class="examples">
-        <div><h3>Example input</h3><pre>{{ challenge.example.input }}</pre></div>
-        <div><h3>Example output</h3><pre>{{ challenge.example.output }}</pre></div>
-      </div>
-    </section>
-    <section class="panel editor">
-      <form method="post" action="{{ url_for('submit', identifier=challenge.id) }}" data-editor>
-        <input type="hidden" name="csrf" value="{{ session.csrf }}">
-        <div class="editor-heading">
-          <label for="source">Your Python solution</label>
-          <output for="source" data-byte-count>0 bytes</output>
+  <section class="intro">
+    <h1>Code Golf<span>.</span></h1>
+    <p>Three Python challenges. The fewest bytes wins.</p>
+  </section>
+  <div class="workspace">
+    <div class="play">
+      <nav class="challenges" aria-label="Challenges">
+        {% for item in challenges %}
+          <a href="{{ url_for('index', identifier=item.id) }}"
+             {% if item.id == challenge.id %}aria-current="page"{% endif %}>
+            <span class="challenge-index">{{ '%02d'|format(loop.index) }}</span>
+            <span>{{ item.title }}</span>
+            {% if item.revision in personal %}<span class="solved" aria-label="Solved">✓</span>{% endif %}
+          </a>
+        {% endfor %}
+      </nav>
+      <section class="panel problem">
+        <h2>{{ challenge.title }}</h2>
+        <p class="prompt">{{ challenge.prompt }}</p>
+        <div class="examples">
+          <div>
+            <h3>Example input</h3>
+            <pre>{{ challenge.example.input }}</pre>
+          </div>
+          <div>
+            <h3>Example output</h3>
+            <pre>{{ challenge.example.output }}</pre>
+          </div>
         </div>
-        <textarea name="source" id="source" rows="7" spellcheck="false" autocapitalize="off"
-                  placeholder="# Read from stdin and print to stdout" required>{{ '\n' + source }}</textarea>
-        {% if error %}<p class="feedback error" role="alert">{{ error }}</p>{% endif %}
-        {% for message in get_flashed_messages() %}<p class="feedback" role="status">{{ message }}</p>{% endfor %}
-        <div class="editor-footer">
-          <p>{% if challenge.revision in personal %}Personal best · {{ personal[challenge.revision] }} bytes{% else %}Scored in UTF-8 bytes{% endif %}</p>
-          {% if session.player_id %}
-            <button class="button" type="submit" data-submit>Submit solution <span aria-hidden="true">→</span></button>
-          {% else %}
-            <a class="button" href="{{ url_for('account', action='register') }}">Register to submit <span aria-hidden="true">→</span></a>
-          {% endif %}
-        </div>
-      </form>
-    </section>
+      </section>
+      <section class="panel editor">
+        <form method="post"
+              action="{{ url_for('submit', identifier=challenge.id) }}"
+              data-editor>
+          <input type="hidden" name="csrf" value="{{ session.csrf }}">
+          <div class="editor-heading">
+            <label for="source">Your Python solution</label>
+            <output for="source" data-byte-count>0 bytes</output>
+          </div>
+          <textarea name="source"
+                    id="source"
+                    rows="7"
+                    spellcheck="false"
+                    autocapitalize="off"
+                    placeholder="# Read from stdin and print to stdout"
+                    required>{{ '\n' + source }}</textarea>
+          {% if error %}<p class="feedback error" role="alert">{{ error }}</p>{% endif %}
+          {% for message in get_flashed_messages() %}<p class="feedback" role="status">{{ message }}</p>{% endfor %}
+          <div class="editor-footer">
+            <p>{% if challenge.revision in personal %}Personal best · {{ personal[challenge.revision] }} bytes{% else %}Scored in UTF-8 bytes{% endif %}</p>
+            {% if session.player_id %}
+              <button class="button"
+                      type="submit"
+                      data-submit>Submit solution <span aria-hidden="true">→</span></button>
+            {% else %}
+              <a class="button"
+                 href="{{ url_for('account', action='register') }}">Register to submit <span aria-hidden="true">→</span></a>
+            {% endif %}
+          </div>
+        </form>
+      </section>
+    </div>
+    <aside class="board" aria-label="Leaderboard">
+      <section class="panel standings">
+        <h2>Leaderboard</h2>
+        <p>Combined best scores after all three solves.</p>
+        {% if finishers %}{{ ranking(finishers, 'Bytes') }}{% else %}
+          <div class="empty">No finishers yet.</div>
+        {% endif %}
+        {% if progress %}
+          <h3 class="progress-title">In progress</h3>
+          <ul class="progress-list">
+            {% for name, solved in progress %}<li><span>{{ name }}</span><span>{{ solved }}/3 solved</span></li>{% endfor %}
+          </ul>
+        {% endif %}
+      </section>
+      <section class="panel standings">
+        <h2>{{ challenge.title }} rankings</h2>
+        {% if single %}{{ ranking(single, 'Bytes') }}{% else %}
+          <div class="empty">No accepted solutions yet.</div>
+        {% endif %}
+      </section>
+    </aside>
   </div>
-  <aside class="board" aria-label="Leaderboard">
-    <section class="panel standings">
-      <h2>Leaderboard</h2>
-      <p>Combined best scores after all three solves.</p>
-      {% if finishers %}{{ ranking(finishers, 'Bytes') }}{% else %}
-        <div class="empty">No finishers yet.</div>
-      {% endif %}
-      {% if progress %}
-        <h3 class="progress-title">In progress</h3>
-        <ul class="progress-list">
-          {% for name, solved in progress %}<li><span>{{ name }}</span><span>{{ solved }}/3 solved</span></li>{% endfor %}
-        </ul>
-      {% endif %}
-    </section>
-    <section class="panel standings">
-      <h2>{{ challenge.title }} rankings</h2>
-      {% if single %}{{ ranking(single, 'Bytes') }}{% else %}
-        <div class="empty">No accepted solutions yet.</div>
-      {% endif %}
-    </section>
-  </aside>
-</div>
 {% endblock %}

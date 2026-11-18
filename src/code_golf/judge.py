@@ -1,5 +1,6 @@
 """Run each test case in a fresh, restricted container."""
 
+import os
 import selectors
 import subprocess
 import tempfile
@@ -18,33 +19,56 @@ class JudgeUnavailable(Exception):
 def run_case(source, stdin):
     name = f"code-golf-{uuid4().hex}"
     command = [
-        "docker", "run", "--rm", "--name", name, "--pull=never", "-i",
-        "--network=none", "--read-only", "--cap-drop=ALL",
-        "--security-opt=no-new-privileges", "--user=65534:65534",
-        "--pids-limit=16", "--memory=64m", "--memory-swap=64m", "--cpus=0.5",
-        "--ulimit=cpu=2:2", "--ulimit=nofile=64:64", "--log-driver=none",
-        IMAGE, "python", "-I", "-B", "-c", source,
+        "docker",
+        "run",
+        "--rm",
+        "--name",
+        name,
+        "--pull=never",
+        "-i",
+        "--network=none",
+        "--read-only",
+        "--cap-drop=ALL",
+        "--security-opt=no-new-privileges",
+        "--user=65534:65534",
+        "--pids-limit=16",
+        "--memory=64m",
+        "--memory-swap=64m",
+        "--cpus=0.5",
+        "--ulimit=cpu=2:2",
+        "--ulimit=nofile=64:64",
+        "--log-driver=none",
+        IMAGE,
+        "python",
+        "-I",
+        "-B",
+        "-c",
+        source,
     ]
     with tempfile.TemporaryFile() as input_file:
         input_file.write(stdin.encode("utf-8"))
         input_file.seek(0)
         try:
             process = subprocess.Popen(
-                command, stdin=input_file, stdout=subprocess.PIPE,
+                command,
+                stdin=input_file,
+                stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,
             )
         except OSError as error:
             raise JudgeUnavailable from error
 
+        stdout = process.stdout
+        assert stdout is not None  # Popen was started with stdout=PIPE.
         try:
             deadline = time.monotonic() + TIMEOUT
             output = bytearray()
             with selectors.DefaultSelector() as selector:
-                selector.register(process.stdout, selectors.EVENT_READ)
+                selector.register(stdout, selectors.EVENT_READ)
                 while True:
                     if not selector.select(max(0, deadline - time.monotonic())):
                         return "Time limit exceeded.", None
-                    chunk = process.stdout.read1(4096)
+                    chunk = os.read(stdout.fileno(), 4096)
                     if not chunk:
                         break
                     output.extend(chunk)
@@ -67,12 +91,14 @@ def run_case(source, stdin):
                 process.wait()
                 try:
                     subprocess.run(
-                        ["docker", "rm", "-f", name], timeout=5,
-                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                        ["docker", "rm", "-f", name],
+                        timeout=5,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
                     )
                 except (OSError, subprocess.TimeoutExpired) as error:
                     raise JudgeUnavailable from error
-            process.stdout.close()
+            stdout.close()
 
 
 def judge(source, cases):

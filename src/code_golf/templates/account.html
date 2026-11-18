@@ -2,19 +2,28 @@
 {% set registering = action == 'register' %}
 {% block title %}{{ 'Register' if registering else 'Sign in' }} · Tokyo Python{% endblock %}
 {% block body %}
-<section class="panel account">
-  <a class="back" href="{{ url_for('index') }}">← Back to challenges</a>
-  <h1>{{ 'Register' if registering else 'Sign in' }}</h1>
-  <form method="post">
-    <input type="hidden" name="csrf" value="{{ session.csrf }}">
-    <label for="name">Player name</label>
-    <input id="name" name="name" value="{{ name }}" autocomplete="username" required maxlength="24">
-    <label for="password">Password</label>
-    <input id="password" name="password" type="password" required maxlength="128"
-           {% if registering %}minlength="8" autocomplete="new-password"{% else %}autocomplete="current-password"{% endif %}>
-    {% if error %}<p class="feedback error" role="alert">{{ error }}</p>{% endif %}
-    <button class="button">{{ 'Create account' if registering else 'Sign in' }}</button>
-  </form>
-  <p>{% if registering %}Already registered? <a href="{{ url_for('account', action='login') }}">Sign in</a>{% else %}New player? <a href="{{ url_for('account', action='register') }}">Register</a>{% endif %}</p>
-</section>
+  <section class="panel account">
+    <a class="back" href="{{ url_for('index') }}">← Back to challenges</a>
+    <h1>{{ 'Register' if registering else 'Sign in' }}</h1>
+    <form method="post">
+      <input type="hidden" name="csrf" value="{{ session.csrf }}">
+      <label for="name">Player name</label>
+      <input id="name"
+             name="name"
+             value="{{ name }}"
+             autocomplete="username"
+             required
+             maxlength="24">
+      <label for="password">Password</label>
+      <input id="password"
+             name="password"
+             type="password"
+             required
+             maxlength="128"
+             {% if registering %}minlength="8" autocomplete="new-password"{% else %}autocomplete="current-password"{% endif %}>
+      {% if error %}<p class="feedback error" role="alert">{{ error }}</p>{% endif %}
+      <button class="button">{{ 'Create account' if registering else 'Sign in' }}</button>
+    </form>
+    <p>{% if registering %}Already registered? <a href="{{ url_for('account', action='login') }}">Sign in</a>{% else %}New player? <a href="{{ url_for('account', action='register') }}">Register</a>{% endif %}</p>
+  </section>
 {% endblock %}

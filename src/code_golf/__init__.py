@@ -9,7 +9,15 @@ from pathlib import Path
 from threading import BoundedSemaphore
 
 from flask import (
-    Flask, abort, flash, g, redirect, render_template, request, session, url_for,
+    Flask,
+    abort,
+    flash,
+    g,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
 )
 from waitress import serve
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -37,8 +45,13 @@ def load_challenges(path):
             raise ValueError(f"{identifier} needs one to eight hidden tests.")
         for case in [challenge["example"], *tests]:
             if any(not isinstance(case[key], str) for key in ("input", "output")):
-                raise ValueError(f"{identifier} test inputs and outputs must be strings.")
-            if len(case["input"].encode()) > 4096 or len(case["output"].encode()) > MAX_OUTPUT:
+                raise ValueError(
+                    f"{identifier} test inputs and outputs must be strings."
+                )
+            if (
+                len(case["input"].encode()) > 4096
+                or len(case["output"].encode()) > MAX_OUTPUT
+            ):
                 raise ValueError(f"{identifier} has an oversized test case.")
         canonical = json.dumps(challenge, sort_keys=True).encode()
         challenge["revision"] = hashlib.sha256(canonical).hexdigest()
@@ -53,9 +66,13 @@ def create_app(challenge_file=None, database=None, secure_cookie=False):
         SESSION_COOKIE_SECURE=secure_cookie,
     )
     challenges = load_challenges(
-        Path(challenge_file) if challenge_file else Path(__file__).with_name("challenges.json")
+        Path(challenge_file)
+        if challenge_file
+        else Path(__file__).with_name("challenges.json")
     )
-    database = Path(database) if database else Path.cwd() / "instance" / "contest.sqlite3"
+    database = (
+        Path(database) if database else Path.cwd() / "instance" / "contest.sqlite3"
+    )
     database.parent.mkdir(parents=True, exist_ok=True)
     judge_slots = BoundedSemaphore(2)
 
@@ -108,32 +125,52 @@ def create_app(challenge_file=None, database=None, secure_cookie=False):
     revisions = [challenge["revision"] for challenge in challenges.values()]
 
     def dashboard(challenge, source="", **kwargs):
-        scores = db().execute("""
+        scores = db().execute(
+            """
             SELECT name, s.revision, s.bytes FROM players
             JOIN scores AS s ON s.player_id = players.id
             WHERE s.revision IN (?, ?, ?)
-        """, revisions)
+        """,
+            revisions,
+        )
         players = {}
         for row in scores:
             players.setdefault(row["name"], {})[row["revision"]] = row["bytes"]
         finishers = sorted(
-            ((name, sum(scores.values())) for name, scores in players.items() if len(scores) == 3),
+            (
+                (name, sum(scores.values()))
+                for name, scores in players.items()
+                if len(scores) == 3
+            ),
             key=lambda entry: (entry[1], entry[0].casefold()),
         )
         progress = sorted(
-            ((name, len(scores)) for name, scores in players.items() if len(scores) < 3),
+            (
+                (name, len(scores))
+                for name, scores in players.items()
+                if len(scores) < 3
+            ),
             key=lambda entry: (-entry[1], entry[0].casefold()),
         )
         single = sorted(
-            ((name, scores[challenge["revision"]]) for name, scores in players.items()
-             if challenge["revision"] in scores),
+            (
+                (name, scores[challenge["revision"]])
+                for name, scores in players.items()
+                if challenge["revision"] in scores
+            ),
             key=lambda entry: (entry[1], entry[0].casefold()),
         )
         personal = players.get(session.get("name"), {})
         return render_template(
-            "index.html", challenges=challenges.values(), challenge=challenge,
-            source=source, finishers=finishers, progress=progress, single=single,
-            personal=personal, **kwargs,
+            "index.html",
+            challenges=challenges.values(),
+            challenge=challenge,
+            source=source,
+            finishers=finishers,
+            progress=progress,
+            single=single,
+            personal=personal,
+            **kwargs,
         )
 
     @app.get("/")
@@ -168,8 +205,16 @@ def create_app(challenge_file=None, database=None, secure_cookie=False):
                     except sqlite3.IntegrityError:
                         error = "That name is already registered."
             if not error:
-                player = db().execute("SELECT * FROM players WHERE name = ?", (name,)).fetchone()
-                if player and len(password) <= 128 and check_password_hash(player["password"], password):
+                player = (
+                    db()
+                    .execute("SELECT * FROM players WHERE name = ?", (name,))
+                    .fetchone()
+                )
+                if (
+                    player
+                    and len(password) <= 128
+                    and check_password_hash(player["password"], password)
+                ):
                     session.clear()
                     session.update(player_id=player["id"], name=player["name"])
                     return redirect(url_for("index"))
@@ -188,27 +233,46 @@ def create_app(challenge_file=None, database=None, secure_cookie=False):
             abort(404)
         if "player_id" not in session:
             return redirect(url_for("account", action="login"))
-        source = request.form.get("source", "").replace("\r\n", "\n").replace("\r", "\n")
+        source = (
+            request.form.get("source", "").replace("\r\n", "\n").replace("\r", "\n")
+        )
         size = len(source.encode("utf-8"))
         if not source.strip() or "\0" in source or size > MAX_SOURCE:
-            return dashboard(challenge, source, error=f"Enter valid Python source up to {MAX_SOURCE} bytes."), 400
+            return dashboard(
+                challenge,
+                source,
+                error=f"Enter valid Python source up to {MAX_SOURCE} bytes.",
+            ), 400
         if not judge_slots.acquire(blocking=False):
-            return dashboard(challenge, source, error="Judge is busy. Please retry."), 503
+            return dashboard(
+                challenge, source, error="Judge is busy. Please retry."
+            ), 503
         try:
             error = judge(source, [challenge["example"], *challenge["tests"]])
         except JudgeUnavailable:
-            return dashboard(challenge, source, error="The judge is unavailable. Please tell the organizer."), 503
+            return dashboard(
+                challenge,
+                source,
+                error="The judge is unavailable. Please tell the organizer.",
+            ), 503
         finally:
             judge_slots.release()
         if error:
             return dashboard(challenge, source, error=error), 422
         with db() as connection:
-            result = connection.execute("""
+            result = connection.execute(
+                """
                 INSERT INTO scores (player_id, revision, bytes) VALUES (?, ?, ?)
                 ON CONFLICT (player_id, revision) DO UPDATE SET bytes = excluded.bytes
                 WHERE excluded.bytes < scores.bytes
-            """, (session["player_id"], challenge["revision"], size))
-        message = "Personal best recorded." if result.rowcount else "Your personal best stands."
+            """,
+                (session["player_id"], challenge["revision"], size),
+            )
+        message = (
+            "Personal best recorded."
+            if result.rowcount
+            else "Your personal best stands."
+        )
         flash(f"Accepted · {size} bytes. {message}")
         return redirect(url_for("index", identifier=identifier))
 
@@ -221,7 +285,9 @@ def main():
     parser.add_argument("--database", help="Path to the SQLite contest database")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
-    parser.add_argument("--secure-cookie", action="store_true", help="Require HTTPS for session cookies")
+    parser.add_argument(
+        "--secure-cookie", action="store_true", help="Require HTTPS for session cookies"
+    )
     options = parser.parse_args()
     app = create_app(options.challenges, options.database, options.secure_cookie)
     serve(app, host=options.host, port=options.port, max_request_body_size=65_536)
