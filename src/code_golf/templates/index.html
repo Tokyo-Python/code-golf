@@ -46,12 +46,12 @@
         <p class="prompt">{{ challenge.prompt }}</p>
         <div class="examples">
           <div>
-            <h3>Example input</h3>
-            <pre>{{ challenge.example.input }}</pre>
+            <h3>Example call</h3>
+            <pre>f({{ challenge.example.args | map("python_repr") | join(", ") }})</pre>
           </div>
           <div>
-            <h3>Example output</h3>
-            <pre>{{ challenge.example.output }}</pre>
+            <h3>Expected return value</h3>
+            <pre>{{ challenge.example.expected | python_repr }}</pre>
           </div>
         </div>
       </section>
@@ -69,7 +69,7 @@
                     rows="7"
                     spellcheck="false"
                     autocapitalize="off"
-                    placeholder="# Read from stdin and print to stdout"
+                    placeholder="# Define f and return your answer"
                     required>{{ '\n' + source }}</textarea>
           {% if error %}<p class="feedback error" role="alert">{{ error }}</p>{% endif %}
           {% for message in get_flashed_messages() %}<p class="feedback" role="status">{{ message }}</p>{% endfor %}

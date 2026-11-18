@@ -5,18 +5,23 @@ import selectors
 import subprocess
 import tempfile
 import time
+from pathlib import Path
 from uuid import uuid4
 
+from .submission_runner import MISSING_FUNCTION, UNSUPPORTED_RESULT, encode_value
+
 IMAGE = "python:3.13-slim"
+MAX_ARGS = 4096
 MAX_OUTPUT = 16_384
 TIMEOUT = 5
+RUNNER = Path(__file__).with_name("submission_runner.py").read_text(encoding="utf-8")
 
 
 class JudgeUnavailable(Exception):
     pass
 
 
-def run_case(source, stdin):
+def run_case(source, args):
     name = f"code-golf-{uuid4().hex}"
     command = [
         "docker",
@@ -43,10 +48,10 @@ def run_case(source, stdin):
         "-I",
         "-B",
         "-c",
-        source,
+        RUNNER,
     ]
     with tempfile.TemporaryFile() as input_file:
-        input_file.write(stdin.encode("utf-8"))
+        input_file.write(encode_value([source, args]))
         input_file.seek(0)
         try:
             process = subprocess.Popen(
@@ -80,6 +85,10 @@ def run_case(source, stdin):
             status = process.wait(timeout=max(0, deadline - time.monotonic()))
             if status == 125:
                 raise JudgeUnavailable
+            if status == MISSING_FUNCTION:
+                return "Define a callable named f.", None
+            if status == UNSUPPORTED_RESULT:
+                return "Return an integer, string, boolean, list, or None.", None
             if status:
                 return "Program exited with an error.", None
             return None, bytes(output)
@@ -102,11 +111,11 @@ def run_case(source, stdin):
 
 
 def judge(source, cases):
-    for number, case in enumerate(cases, 1):
-        error, output = run_case(source, case["input"])
+    for number, case in enumerate(cases):
+        error, output = run_case(source, case["args"])
         if error:
             return error
-        expected = case["output"].encode("utf-8")
-        if output.removesuffix(b"\n") != expected.removesuffix(b"\n"):
-            return f"Wrong answer on test {number}."
+        if output != encode_value(case["expected"]):
+            case_name = f"hidden test {number}" if number else "the example"
+            return f"Wrong answer on {case_name}."
     return None

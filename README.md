@@ -28,15 +28,18 @@ The app saves accounts and best scores in `instance/contest.sqlite3` by default.
 
 ## Set the three challenges
 
-Copy [the sample challenge set](src/code_golf/challenges.json) to your own JSON file and start the app with `uv run code-golf --challenges path/to/challenges.json`. Configure exactly three entries. Each needs a unique lowercase slug in `id`, a `title`, a `prompt`, a public `example`, and between one and eight hidden `tests`. The example and each test have string fields named `input` and `output`. Write line breaks as `\n` in JSON. Restart the app after changing the file. Changing a challenge's definition starts a fresh scoreboard for that challenge.
+Copy [the sample challenge set](src/code_golf/challenges.json) to your own JSON file and start the app with `uv run code-golf --challenges path/to/challenges.json`. Configure exactly three entries. Each needs a unique lowercase slug in `id`, a `title`, a `prompt`, a public `example`, and between one and eight hidden `tests`. Restart the app after changing the file. Changing a challenge's definition starts a fresh scoreboard for that challenge.
 
-Submissions read from standard input and print to standard output. The judge checks the example and every hidden test. It allows one optional final newline in output and otherwise compares exact bytes, including spaces.
+Write each prompt as a request to define `f` and state its argument constraints and return type. Each example or test has an `args` array and an `expected` return value. For example, `{"args": [7], "expected": 14}` checks that `f(7)` returns the integer `14`. Use `[2, 3]` for two arguments, `[[2, 3]]` for one list argument, or `[]` for no arguments. Supported values are integers, strings, booleans, lists of supported values, and JSON `null` for Python `None`.
 
-The server normalizes source line endings to LF and counts every UTF-8 byte, including spaces and final newlines. The board keeps each player's lowest accepted score per challenge. Once a player solves all three, the overall board ranks them by the sum of their three best scores. Equal scores share a rank.
+Both `def f(...):` and `f = lambda ...` work. The judge calls the function separately for the example and each hidden case. It checks the return value and its type, including the type and order of list entries. Printed output is ignored. Expected answers stay on the host. Convert any old challenge file from `input` and `output` to `args` and `expected` before using it.
+
+The server normalizes source line endings to LF and counts every UTF-8 byte, including the function definition, imports, type hints, spaces, and final newlines. The board keeps each player's lowest accepted score per challenge. Once a player solves all three, the overall board ranks them by the sum of their three best scores. Equal scores share a rank.
 
 ## Development checks
 
 Run `uv sync` and then `uv run prek install` once per checkout to enable the Git hook.
 Run `uv run prek run --all-files` to check the whole project.
+Run `uv run pytest` for the judge tests. The container tests run when Docker and the judge image are available.
 
 Ruff lints and formats Python, Pyrefly checks the source tree, and djLint formats the Jinja templates. When a formatter changes files during a commit, review and stage the changes before retrying.

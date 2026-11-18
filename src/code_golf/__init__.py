@@ -24,7 +24,8 @@ from flask import (
 from waitress import serve
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from .judge import MAX_OUTPUT, JudgeUnavailable, judge
+from .judge import MAX_ARGS, MAX_OUTPUT, JudgeUnavailable, judge
+from .submission_runner import encode_value, is_supported_value
 
 MAX_SOURCE = 8192
 
@@ -50,13 +51,18 @@ def load_challenges(path):
         if not isinstance(tests, list) or not 1 <= len(tests) <= 8:
             raise ValueError(f"{identifier} needs one to eight hidden tests.")
         for case in [challenge["example"], *tests]:
-            if any(not isinstance(case[key], str) for key in ("input", "output")):
+            if not isinstance(case, dict) or not {"args", "expected"} <= case.keys():
+                raise ValueError(f"{identifier} cases need args and expected fields.")
+            args, expected = case["args"], case["expected"]
+            if not isinstance(args, list) or not all(
+                is_supported_value(value) for value in [args, expected]
+            ):
                 raise ValueError(
-                    f"{identifier} test inputs and outputs must be strings."
+                    f"{identifier} needs an args list and supported argument and return values."
                 )
             if (
-                len(case["input"].encode()) > 4096
-                or len(case["output"].encode()) > MAX_OUTPUT
+                len(encode_value(args)) > MAX_ARGS
+                or len(encode_value(expected)) > MAX_OUTPUT
             ):
                 raise ValueError(f"{identifier} has an oversized test case.")
         canonical = json.dumps(challenge, sort_keys=True).encode()
@@ -77,6 +83,7 @@ def create_app(challenge_file=None, database=None, secure_cookie=False):
     passcode_bytes = passcode.encode("utf-8")
 
     app = Flask(__name__)
+    app.add_template_filter(repr, "python_repr")
     app.config.update(
         MAX_CONTENT_LENGTH=65_536,
         SESSION_COOKIE_SAMESITE="Lax",

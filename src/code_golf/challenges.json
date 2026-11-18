@@ -2,22 +2,33 @@
   {
     "id": "double",
     "title": "Double Take",
-    "prompt": "Read an integer and print twice its value.",
-    "example": {"input": "7\n", "output": "14\n"},
-    "tests": [{"input": "-13\n", "output": "-26\n"}, {"input": "0\n", "output": "0\n"}, {"input": "1024\n", "output": "2048\n"}]
+    "prompt": "Write f(n) to return twice the integer n as an integer.",
+    "example": {"args": [7], "expected": 14},
+    "tests": [
+      {"args": [-13], "expected": -26},
+      {"args": [0], "expected": 0},
+      {"args": [1024], "expected": 2048}
+    ]
   },
   {
     "id": "reverse",
     "title": "Backwards",
-    "prompt": "Read one line of text and print the line in reverse. Preserve any spaces.",
-    "example": {"input": "tokyo\n", "output": "oykot\n"},
-    "tests": [{"input": "golf\n", "output": "flog\n"}, {"input": "  a b\n", "output": "b a  \n"}, {"input": "東京\n", "output": "京東\n"}]
+    "prompt": "Write f(s) to return the string s in reverse, preserving spaces.",
+    "example": {"args": ["tokyo"], "expected": "oykot"},
+    "tests": [
+      {"args": ["golf"], "expected": "flog"},
+      {"args": ["  a b"], "expected": "b a  "},
+      {"args": ["東京"], "expected": "京東"}
+    ]
   },
   {
     "id": "fizzbuzz",
     "title": "FizzBuzz",
-    "prompt": "Read a positive integer n. Print the numbers from 1 through n, one per line. Use Fizz for multiples of 3, Buzz for multiples of 5, and FizzBuzz for multiples of both.",
-    "example": {"input": "5\n", "output": "1\n2\nFizz\n4\nBuzz\n"},
-    "tests": [{"input": "1\n", "output": "1\n"}, {"input": "16\n", "output": "1\n2\nFizz\n4\nBuzz\nFizz\n7\n8\nFizz\nBuzz\n11\nFizz\n13\n14\nFizzBuzz\n16\n"}]
+    "prompt": "Write f(n) for a positive integer n. Return a list for the numbers 1 through n, in order. Use the strings Fizz, Buzz, and FizzBuzz for multiples of 3, 5, and both, respectively. Keep all other entries as integers.",
+    "example": {"args": [5], "expected": [1, 2, "Fizz", 4, "Buzz"]},
+    "tests": [
+      {"args": [1], "expected": [1]},
+      {"args": [16], "expected": [1, 2, "Fizz", 4, "Buzz", "Fizz", 7, 8, "Fizz", "Buzz", 11, "Fizz", 13, 14, "FizzBuzz", 16]}
+    ]
   }
 ]
