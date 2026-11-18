@@ -9,8 +9,16 @@ Install [uv](https://docs.astral.sh/uv/) and Docker, then run:
 ```sh
 docker pull python:3.13-slim
 uv sync
+cp .env.example .env
+```
+
+Set `CODE_GOLF_EVENT_PASSCODE` in `.env`, then start the app from the same directory:
+
+```sh
 uv run code-golf
 ```
+
+Share the event passcode with attendees. They enter it before accessing the challenges, leaderboard, or account forms, then register or sign in with their own credentials. The app requires a nonempty passcode at startup, and a process environment variable of the same name takes precedence over `.env`. On a VPS, set the service working directory to the directory containing `.env`. To rotate the passcode, edit `.env` and restart the app. Existing browser sessions will need to unlock the event again.
 
 Open `http://127.0.0.1:8000`. The web app uses the project's Python 3.15 runtime. Submissions run with Python 3.13 in Docker. Run the app on a dedicated Docker host when judging attendee code. Each test gets a fresh container with networking disabled, a read-only filesystem, no host mounts, and limits on runtime, output, CPU, memory, and processes.
 

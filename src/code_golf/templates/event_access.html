@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Join the meetup · Tokyo Python{% endblock %}
+{% block body %}
+  <section class="panel account">
+    <h1>Join the meetup</h1>
+    <p>Enter the event passcode shared by the organizer.</p>
+    <form method="post">
+      <input type="hidden" name="csrf" value="{{ session.csrf }}">
+      <label for="passcode">Event passcode</label>
+      <input id="passcode" name="passcode" type="password" required>
+      {% if error %}<p class="feedback error" role="alert">That passcode is incorrect.</p>{% endif %}
+      <button class="button">Continue</button>
+    </form>
+  </section>
+{% endblock %}

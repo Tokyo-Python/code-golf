@@ -11,3 +11,4 @@ wheels/
 
 # Local contest data
 /instance/
+/.env

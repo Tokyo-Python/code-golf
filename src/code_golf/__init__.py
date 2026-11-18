@@ -2,12 +2,14 @@ import argparse
 import hashlib
 import hmac
 import json
+import os
 import re
 import secrets
 import sqlite3
 from pathlib import Path
 from threading import BoundedSemaphore
 
+from dotenv import dotenv_values
 from flask import (
     Flask,
     abort,
@@ -25,6 +27,10 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from .judge import MAX_OUTPUT, JudgeUnavailable, judge
 
 MAX_SOURCE = 8192
+
+
+class EventPasscodeMissing(Exception):
+    pass
 
 
 def load_challenges(path):
@@ -59,6 +65,17 @@ def load_challenges(path):
 
 
 def create_app(challenge_file=None, database=None, secure_cookie=False):
+    passcode = os.environ.get("CODE_GOLF_EVENT_PASSCODE")
+    if passcode is None:
+        passcode = dotenv_values(Path.cwd() / ".env", interpolate=False).get(
+            "CODE_GOLF_EVENT_PASSCODE"
+        )
+    if not passcode or not passcode.strip():
+        raise EventPasscodeMissing(
+            "Set CODE_GOLF_EVENT_PASSCODE in .env or the process environment."
+        )
+    passcode_bytes = passcode.encode("utf-8")
+
     app = Flask(__name__)
     app.config.update(
         MAX_CONTENT_LENGTH=65_536,
@@ -78,6 +95,10 @@ def create_app(challenge_file=None, database=None, secure_cookie=False):
 
     @app.before_request
     def prepare_request():
+        if request.endpoint not in {"event_access", "static"} and (
+            session.get("event_access") != event_access_token
+        ):
+            return redirect(url_for("event_access"), code=303)
         if request.method == "POST":
             token = session.get("csrf", "")
             submitted = request.form.get("csrf", "")
@@ -118,9 +139,27 @@ def create_app(challenge_file=None, database=None, secure_cookie=False):
             "INSERT OR IGNORE INTO settings VALUES ('session_secret', ?)",
             (secrets.token_hex(32),),
         )
-        app.secret_key = connection.execute(
+        session_secret: str = connection.execute(
             "SELECT value FROM settings WHERE name = 'session_secret'"
         ).fetchone()[0]
+        app.secret_key = session_secret
+
+    event_access_token = hmac.digest(
+        session_secret.encode("utf-8"), b"event-access\0" + passcode_bytes, "sha256"
+    ).hex()
+
+    @app.route("/event-access", methods=["GET", "POST"])
+    def event_access():
+        if session.get("event_access") == event_access_token:
+            return redirect(url_for("index"))
+        if request.method == "POST":
+            supplied = request.form.get("passcode", "").encode("utf-8")
+            if hmac.compare_digest(supplied, passcode_bytes):
+                session.clear()
+                session["event_access"] = event_access_token
+                return redirect(url_for("index"), code=303)
+            return render_template("event_access.html", error=True), 403
+        return render_template("event_access.html")
 
     revisions = [challenge["revision"] for challenge in challenges.values()]
 
@@ -216,7 +255,11 @@ def create_app(challenge_file=None, database=None, secure_cookie=False):
                     and check_password_hash(player["password"], password)
                 ):
                     session.clear()
-                    session.update(player_id=player["id"], name=player["name"])
+                    session.update(
+                        event_access=event_access_token,
+                        player_id=player["id"],
+                        name=player["name"],
+                    )
                     return redirect(url_for("index"))
                 error = "Name or password is incorrect."
         return render_template("account.html", action=action, name=name, error=error)
@@ -289,5 +332,8 @@ def main():
         "--secure-cookie", action="store_true", help="Require HTTPS for session cookies"
     )
     options = parser.parse_args()
-    app = create_app(options.challenges, options.database, options.secure_cookie)
+    try:
+        app = create_app(options.challenges, options.database, options.secure_cookie)
+    except EventPasscodeMissing as error:
+        parser.error(str(error))
     serve(app, host=options.host, port=options.port, max_request_body_size=65_536)
