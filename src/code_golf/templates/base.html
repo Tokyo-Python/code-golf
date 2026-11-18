@@ -3,17 +3,25 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <meta name="color-scheme" content="dark">
+    <meta name="color-scheme" content="light">
     <title>{% block title %}Code Golf · Tokyo Python{% endblock %}</title>
+    <link rel="icon"
+          type="image/png"
+          href="{{ url_for('static', filename='tokyo-python.png') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='site.css') }}">
     <script src="{{ url_for('static', filename='site.js') }}" defer></script>
   </head>
   <body>
     <header class="top">
       <div class="shell top-inner">
-        <a class="brand"
-           href="{{ url_for('index') }}"><span class="mark"
-                                               aria-hidden="true"> &gt;_</span> Tokyo Python</a>
+        <a class="brand" href="{{ url_for('index') }}">
+          <img class="mark"
+               src="{{ url_for('static', filename='tokyo-python.png') }}"
+               width="34"
+               height="34"
+               alt="">
+          Tokyo Python
+        </a>
         {% if request.endpoint != "event_access" %}
           <nav aria-label="Account">
             {% if session.player_id %}
