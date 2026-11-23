@@ -11,6 +11,23 @@ Run one instance on a dedicated Debian 13 VPS. Caddy serves HTTPS and forwards r
 
 The app judges **two submissions at a time**. Each submission starts a fresh container for the example and each hidden test, in sequence. If both slots are occupied, the app can return **Judge is busy. Please retry.** Ask attendees to wait a few seconds before retrying. More VPS hardware can reduce contention but does not change the two-slot limit.
 
+## Check for Nginx before installing Caddy
+
+Your VPS image may already be running Nginx. Before installing Caddy, check which processes are listening on the HTTP and HTTPS ports.
+
+```sh
+sudo ss -ltnp '( sport = :80 or sport = :443 )'
+```
+
+If the output shows `nginx` and this VPS is dedicated to the event, confirm that no existing site depends on it, then stop Nginx and disable it at boot.
+
+```sh
+sudo systemctl disable --now nginx.service
+sudo ss -ltnp '( sport = :80 or sport = :443 )'
+```
+
+If the ports are free, continue with the installation. If another process still owns either port, identify the service before stopping it.
+
 ## Install the app and judge
 
 Run these commands on the VPS as an administrator with sudo access.
@@ -86,6 +103,8 @@ sudo systemctl reload caddy
 ```
 
 Once DNS points to the VPS and the public ports are reachable, Caddy obtains a certificate and redirects HTTP to HTTPS. Share the HTTPS URL with attendees. See [Caddy's automatic HTTPS requirements](https://caddyserver.com/docs/automatic-https#hostname-requirements).
+
+If Caddy fails to start, check `sudo journalctl -u caddy -n 50 --no-pager` for an `address already in use` error. If Nginx is holding the port, follow the steps above to free it, then rerun the Caddy commands in this section.
 
 ## Rehearse and operate the event
 
