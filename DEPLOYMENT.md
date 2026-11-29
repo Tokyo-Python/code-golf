@@ -110,6 +110,26 @@ If Caddy fails to start, check `sudo journalctl -u caddy -n 50 --no-pager` for a
 
 From outside the VPS, open the HTTPS site, enter the event passcode, register, and submit a known correct solution. Confirm the leaderboard updates and the submission is still available after signing back in. Have several people submit at once and check that a submission rejected as busy succeeds on retry. Use a separate rehearsal database by adding `--database /opt/code-golf/app/instance/rehearsal.sqlite3` to `ExecStart`. Remove that argument before the event, reload systemd, and restart the service to start on the default database.
 
+### Repeat the rehearsal with k6
+
+Install [k6](https://grafana.com/docs/k6/latest/set-up/install-k6/) on your workstation. Point it at the HTTPS app while it uses the rehearsal database. Each run creates new `k6-` accounts and stores their accepted submissions on the target.
+
+From the repository root, in Bash, replace `https://golf.example.org` with the rehearsal URL and enter its event passcode when prompted.
+
+```bash
+read -rsp 'Rehearsal event passcode: ' CODE_GOLF_EVENT_PASSCODE
+printf '\n'
+export CODE_GOLF_EVENT_PASSCODE
+BASE_URL=https://golf.example.org PLAYERS=6 k6 run load-tests/rehearsal.js
+unset CODE_GOLF_EVENT_PASSCODE
+```
+
+Start with six players. Increase `PLAYERS` to your expected attendance for the kickoff rehearsal. Four players submit together while the others load the challenge and leaderboard. The script uses the bundled Double Take hole by default. For a custom round, set `CHALLENGE_ID` to a hole slug and `SOLUTION` to a known correct Python solution.
+
+Compare the p95 values for `browse_during_burst_ms` and `accepted_submission_ms` across rehearsals. `judge_busy_responses` counts temporary rejections, which also appear in k6's HTTP failure rate. The run fails its checks if any player cannot register or browse, a submission is rejected for another reason, or a busy submission fails to succeed within two retries.
+
+### Check app and judge logs
+
 ```sh
 sudo journalctl -u code-golf -u caddy -f
 ```
