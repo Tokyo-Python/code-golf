@@ -1,0 +1,18 @@
+[branding]
+organiser = "Tokyo Python"
+title = "Code Golf"
+logo = "tokyo-python.png"
+
+[theme]
+text = "#202124"
+background = "#fff"
+panel = "#fff"
+surface = "#f7f7f8"
+line = "#dedee1"
+field-line = "#828288"
+muted = "#57575f"
+accent = "#c61209"
+accent-hover = "#a51008"
+accent-soft = "#fff2f1"
+button-text = "#fff"
+success = "#226143"

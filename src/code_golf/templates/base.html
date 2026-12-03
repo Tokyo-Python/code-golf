@@ -4,10 +4,16 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light">
-    <title>{% block title %}Code Golf · Tokyo Python{% endblock %}</title>
+    <title>{% block title %}{{ styling.branding.title }}{% endblock %} · {{ styling.branding.organiser }}</title>
     <link rel="icon"
-          type="image/png"
-          href="{{ url_for('static', filename='tokyo-python.png') }}">
+          href="{{ url_for('static', filename=styling.branding.logo) }}">
+    <style>
+      :root {
+        {% for name, colour in styling.theme.items() %}
+          --{{ name }}: {{ colour }};
+        {% endfor %}
+      }
+    </style>
     <link rel="stylesheet" href="{{ url_for('static', filename='site.css') }}">
     <script src="{{ url_for('static', filename='site.js') }}" defer></script>
   </head>
@@ -16,11 +22,11 @@
       <div class="shell top-inner">
         <a class="brand" href="{{ url_for('index') }}">
           <img class="mark"
-               src="{{ url_for('static', filename='tokyo-python.png') }}"
+               src="{{ url_for('static', filename=styling.branding.logo) }}"
                width="34"
                height="34"
                alt="">
-          Tokyo Python
+          {{ styling.branding.organiser }}
         </a>
         {% if request.endpoint != "event_access" %}
           <nav aria-label="Account">

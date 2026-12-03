@@ -6,6 +6,7 @@ import os
 import re
 import secrets
 import sqlite3
+import tomllib
 from pathlib import Path
 from threading import BoundedSemaphore
 
@@ -31,9 +32,70 @@ from .submission_runner import encode_value, is_supported_value
 UNSOLVED_SCORE = 1000
 MAX_SOURCE = UNSOLVED_SCORE - 1
 
+STYLING_KEYS = {
+    "branding": {"organiser", "title", "logo"},
+    "theme": {
+        "text",
+        "background",
+        "panel",
+        "surface",
+        "line",
+        "field-line",
+        "muted",
+        "accent",
+        "accent-hover",
+        "accent-soft",
+        "button-text",
+        "success",
+    },
+}
+
 
 class EventPasscodeMissing(Exception):
     pass
+
+
+class StylingError(ValueError):
+    pass
+
+
+def read_styling(path):
+    try:
+        with path.open("rb") as file:
+            styling = tomllib.load(file)
+    except (OSError, ValueError) as error:
+        raise StylingError(f"Could not read styling file {path}: {error}") from error
+
+    for section, values in styling.items():
+        if section not in STYLING_KEYS or not isinstance(values, dict):
+            raise StylingError(f"{path}: invalid styling table {section}")
+        for name, value in values.items():
+            setting = f"{path}: {section}.{name}"
+            if name not in STYLING_KEYS[section]:
+                raise StylingError(f"{setting} is unknown")
+            if not isinstance(value, str) or not value.strip():
+                raise StylingError(f"{setting} must be a nonempty string")
+            if section == "theme" and not re.fullmatch(
+                r"#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})", value
+            ):
+                raise StylingError(f"{setting} must be a hex colour like #c61209")
+    return styling
+
+
+def load_styling(styling_file):
+    default_path = Path(__file__).with_name("styling.toml")
+    styling = read_styling(default_path)
+    for section, keys in STYLING_KEYS.items():
+        if missing := keys - styling.get(section, {}).keys():
+            names = ", ".join(sorted(missing))
+            raise StylingError(
+                f"{default_path}: missing settings in [{section}]: {names}"
+            )
+
+    if styling_file is not None:
+        for section, values in read_styling(Path(styling_file)).items():
+            styling[section].update(values)
+    return styling
 
 
 def load_challenges(path):
@@ -72,7 +134,9 @@ def load_challenges(path):
     return {challenge["id"]: challenge for challenge in challenges}
 
 
-def create_app(challenge_file=None, database=None, secure_cookie=False):
+def create_app(
+    challenge_file=None, database=None, secure_cookie=False, *, styling_file=None
+):
     passcode = os.environ.get("CODE_GOLF_EVENT_PASSCODE")
     if passcode is None:
         passcode = dotenv_values(Path.cwd() / ".env", interpolate=False).get(
@@ -86,6 +150,7 @@ def create_app(challenge_file=None, database=None, secure_cookie=False):
 
     app = Flask(__name__)
     app.add_template_filter(repr, "python_repr")
+    styling = load_styling(styling_file)
     app.config.update(
         MAX_CONTENT_LENGTH=65_536,
         SESSION_COOKIE_SAMESITE="Lax",
@@ -101,6 +166,10 @@ def create_app(challenge_file=None, database=None, secure_cookie=False):
     )
     database.parent.mkdir(parents=True, exist_ok=True)
     judge_slots = BoundedSemaphore(2)
+
+    @app.context_processor
+    def styling_context():
+        return {"styling": styling}
 
     @app.before_request
     def prepare_request():
@@ -386,6 +455,7 @@ def create_app(challenge_file=None, database=None, secure_cookie=False):
 def main():
     parser = argparse.ArgumentParser(description="Run the meetup code-golf app.")
     parser.add_argument("--challenges", help="Path to a JSON challenge set")
+    parser.add_argument("--styling", help="Path to a TOML styling file")
     parser.add_argument("--database", help="Path to the SQLite contest database")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
@@ -394,7 +464,12 @@ def main():
     )
     options = parser.parse_args()
     try:
-        app = create_app(options.challenges, options.database, options.secure_cookie)
-    except EventPasscodeMissing as error:
+        app = create_app(
+            options.challenges,
+            options.database,
+            options.secure_cookie,
+            styling_file=options.styling,
+        )
+    except (EventPasscodeMissing, StylingError) as error:
         parser.error(str(error))
     serve(app, host=options.host, port=options.port, max_request_body_size=65_536)

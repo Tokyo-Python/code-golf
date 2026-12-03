@@ -26,6 +26,14 @@ For a meetup LAN, start with `uv run code-golf --host 0.0.0.0` and share the hos
 
 The app saves accounts and best scores in `instance/contest.sqlite3` by default. Pass `--database path/to/contest.sqlite3` to use another file, for example when starting a fresh event.
 
+## Set the branding and colours
+
+The bundled [styling.toml](src/code_golf/styling.toml) defines the Tokyo Python branding and palette. Edit it in your checkout or pass `uv run code-golf --styling path/to/styling.toml` to override specific values. The app uses the bundled values for omitted settings. Restart the app after editing the file.
+
+The [Tokyo Python preset](styles/tokyo-python.toml) matches the bundled theme. To try the [Python New Zealand preset](styles/python-nz.toml), run `uv run code-golf --styling styles/python-nz.toml`. Its palette is adapted from the organisation’s website, and its logo comes from the site’s favicon. [Python New Zealand](https://python.nz/) · [Favicon source](https://python.nz/wp-content/uploads/2024/01/2018-5-15-4-44-nzpug_logo-1.png)
+
+Set `organiser` for the header and browser titles, `title` for the home page heading and browser title, and `logo` for the header image and favicon. The logo path is relative to `src/code_golf/static/`. Use quoted three- or six-digit hex colours in `[theme]`.
+
 ## Set the holes
 
 Copy [the sample challenge set](src/code_golf/challenges.json) to your own JSON file and start the app with `uv run code-golf --challenges path/to/challenges.json`. The sample round has nine holes. Custom rounds can use any nonempty list of challenges. Each needs a unique lowercase slug in `id`, a `title`, a `prompt`, a public `example`, and between one and eight hidden `tests`. Restart the app after changing the file. Changing a challenge's definition starts a fresh scoreboard for that challenge.

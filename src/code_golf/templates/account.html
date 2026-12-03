@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% set registering = action == 'register' %}
-{% block title %}{{ 'Register' if registering else 'Sign in' }} · Tokyo Python{% endblock %}
+{% block title %}{{ 'Register' if registering else 'Sign in' }}{% endblock %}
 {% block body %}
   <section class="panel account">
     <a class="back" href="{{ url_for('index') }}">← Back to challenges</a>

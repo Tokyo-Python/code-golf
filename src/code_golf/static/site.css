@@ -1,15 +1,8 @@
 :root {
   font-family: system-ui, sans-serif;
   color-scheme: light;
-  color: #202124;
-  background: #fff;
-  --surface: #f7f7f8;
-  --line: #dedee1;
-  --field-line: #828288;
-  --muted: #57575f;
-  --accent: #c61209;
-  --accent-hover: #a51008;
-  --accent-soft: #fff2f1;
+  color: var(--text);
+  background: var(--background);
   --mono: ui-monospace, "Cascadia Code", monospace;
 }
 * { box-sizing: border-box; }
@@ -19,7 +12,7 @@ button, input, textarea { font: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .shell { width: min(1160px, calc(100% - 40px)); margin: auto; }
-.top { border-bottom: 1px solid var(--line); background: #fff; }
+.top { border-bottom: 1px solid var(--line); background: var(--panel); }
 .top-inner { min-height: 70px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .brand { display: flex; align-items: center; gap: 10px; color: inherit; font-weight: 750; }
 .mark { display: block; flex: none; width: 34px; height: 34px; }
@@ -28,7 +21,7 @@ button { cursor: pointer; }
 .player { overflow-wrap: anywhere; }
 .quiet { border: 0; background: none; padding: 0; }
 .quiet:hover { color: var(--accent); }
-.button { display: inline-flex; justify-content: center; align-items: center; gap: 12px; background: var(--accent); border: 1px solid transparent; color: #fff; padding: 11px 16px; font-weight: 750; border-radius: 8px; }
+.button { display: inline-flex; justify-content: center; align-items: center; gap: 12px; background: var(--accent); border: 1px solid transparent; color: var(--button-text); padding: 11px 16px; font-weight: 750; border-radius: 8px; }
 .button:hover { background: var(--accent-hover); }
 .button:disabled { opacity: .65; cursor: wait; }
 .compact { font-size: .875rem; padding: 7px 12px; }
@@ -40,11 +33,11 @@ h1, h2, h3, p { margin: 0; }
 .workspace { display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr); gap: 20px; padding-bottom: 44px; }
 .play, .board { display: grid; align-content: start; gap: 16px; }
 .challenges { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.challenges a { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 9px; padding: 12px; color: var(--muted); background: #fff; border: 1px solid var(--line); border-radius: 9px; overflow-wrap: anywhere; font-weight: 650; }
+.challenges a { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 9px; padding: 12px; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: 9px; overflow-wrap: anywhere; font-weight: 650; }
 .challenges a:hover, .challenges a[aria-current] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 .challenge-index, .solved { color: var(--accent); font: .78rem var(--mono); }
 .solved { margin-left: auto; white-space: nowrap; }
-.panel { border: 1px solid var(--line); border-radius: 13px; background: #fff; padding: clamp(15px, 3vw, 24px); }
+.panel { border: 1px solid var(--line); border-radius: 13px; background: var(--panel); padding: clamp(15px, 3vw, 24px); }
 h2 { font-size: 1.32rem; letter-spacing: -.025em; overflow-wrap: anywhere; }
 .prompt, .standings p { margin-top: 8px; line-height: 1.55; color: var(--muted); }
 .prompt { white-space: pre-wrap; }
@@ -59,7 +52,7 @@ textarea { display: block; width: 100%; resize: vertical; min-height: 122px; pad
 textarea { border-color: var(--field-line); }
 textarea::placeholder { color: var(--muted); }
 .editor-footer p { color: var(--muted); font-size: .82rem; }
-.feedback { color: #226143; padding: 10px 0; }
+.feedback { color: var(--success); padding: 10px 0; }
 .error { color: var(--accent); }
 .standings p { font-size: .9rem; }
 .empty { margin-top: 14px; padding: 13px; border-radius: 8px; background: var(--surface); color: var(--muted); font-size: .88rem; }

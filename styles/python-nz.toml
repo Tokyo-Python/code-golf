@@ -1,0 +1,18 @@
+[branding]
+organiser = "Python New Zealand"
+title = "Code Golf"
+logo = "python-nz.png"
+
+[theme]
+text = "#11181f"
+background = "#fff"
+panel = "#fff"
+surface = "#f7f9fd"
+line = "#d9e3ef"
+field-line = "#6f8092"
+muted = "#46576b"
+accent = "#005ae1"
+accent-hover = "#0046af"
+accent-soft = "#eaf2ff"
+button-text = "#fff"
+success = "#226143"
