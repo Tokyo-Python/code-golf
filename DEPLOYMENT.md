@@ -1,11 +1,11 @@
 # Deploy on a VPS
 
-Run one instance on a dedicated Debian 13 VPS. Caddy serves HTTPS and forwards requests to the app's bundled Waitress server on localhost. Docker runs the judge, and SQLite stores accounts, scores, and saved submissions on the VPS.
+Run one instance on a dedicated Debian 13 VPS. Caddy serves HTTPS and forwards requests to the app's bundled Waitress server on localhost. Rootless Docker runs the judge, and SQLite stores accounts, scores, and saved submissions on the VPS.
 
 ## VPS requirements
 
 - Start with **2 vCPUs, 4 GB RAM, and 20 GB SSD storage** on an x86-64 VM. This is a sizing estimate for up to 40 attendees at a short event. Rehearse on the actual VPS before sharing the URL.
-- Use a VM with Docker support and cgroup CPU, memory, and process limits. Use a fresh, patched host dedicated to the event. The judge runs attendee-supplied Python, so keep unrelated services and credentials off this VPS.
+- Use a fresh, patched VM with unprivileged user namespaces and cgroup v2. The judge runs attendee-supplied Python, so keep unrelated services and credentials off this VPS.
 - Set a public DNS A record for a hostname such as `golf.example.org`. Add an AAAA record only if the VPS also serves working public IPv6.
 - Allow inbound TCP 80 and 443 for Caddy. Restrict SSH to organizers using SSH keys and limit source IPs where practical. Leave TCP 8000 closed to the public. Allow outbound DNS and HTTPS for certificate issuance and downloads.
 
@@ -28,35 +28,90 @@ sudo ss -ltnp '( sport = :80 or sport = :443 )'
 
 If the ports are free, continue with the installation. If another process still owns either port, identify the service before stopping it.
 
-## Install the app and judge
+## Set up rootless Docker
 
 Run these commands on the VPS as an administrator with sudo access.
 
 ```sh
 sudo apt update
 sudo apt upgrade
-sudo apt install ca-certificates curl git docker.io docker-cli caddy sqlite3
-sudo systemctl enable --now docker
-
-sudo adduser --system --group --home /opt/code-golf codegolf
-sudo adduser codegolf docker
-sudo -u codegolf -H git clone https://github.com/Tokyo-Python/code-golf.git /opt/code-golf/app
-
-sudo -u codegolf -H sh -c 'curl -fsSL https://astral.sh/uv/install.sh -o "$HOME/uv-install.sh" && sh "$HOME/uv-install.sh" && rm "$HOME/uv-install.sh"'
-cd /opt/code-golf/app
-sudo -u codegolf -H /opt/code-golf/.local/bin/uv sync --locked --no-dev
-sudo -u codegolf -H docker pull python:3.13-slim
-sudo -u codegolf -H sh -c 'umask 077; cp .env.example .env'
-sudoedit /opt/code-golf/app/.env
+sudo apt install ca-certificates curl git docker.io docker-cli caddy sqlite3 \
+  uidmap rootlesskit slirp4netns dbus-user-session systemd-container
+sudo systemctl disable --now docker.socket docker.service
+sudo useradd --create-home --home-dir /opt/code-golf --user-group --shell /bin/bash codegolf
 ```
 
-Set `CODE_GOLF_EVENT_PASSCODE` in `.env` to a unique event passcode. Share it privately with attendees. They still register with their own account credentials. To rotate the event passcode, edit `.env` and restart the service. Attendees will need to unlock the event again.
+The regular `codegolf` account gets subordinate UID and GID ranges for rootless Docker and starts with a locked password. Delegate the judge's cgroup controllers to that account's systemd user manager. Lingering starts the user manager at boot and keeps it running between logins. [Docker rootless resource limits](https://docs.docker.com/engine/security/rootless/tips/#limiting-resources)
 
-The `codegolf` service account needs access to the Docker socket. Membership in the `docker` group grants root-equivalent access to the host, so limit it to the service account for this setup and keep the socket private. The judge runs submissions in separate containers with networking disabled, a read-only filesystem, no host mounts, and resource limits. See [Docker's Linux post-installation guidance](https://docs.docker.com/engine/install/linux-postinstall/).
+```sh
+codegolf_dropin="/etc/systemd/system/user@$(id -u codegolf).service.d"
+sudo install -d "$codegolf_dropin"
+printf '[Service]\nDelegate=cpu memory pids\n' | sudo tee "$codegolf_dropin/delegate.conf" >/dev/null
+sudo systemctl daemon-reload
+sudo loginctl enable-linger codegolf
+sudo machinectl shell codegolf@
+```
+
+Run the following commands inside the `codegolf` shell. The setup script expects the Docker CLI and rootless launcher in the same directory. Link both into the account's local bin directory because Debian packages them separately. [Debian Docker package files](https://packages.debian.org/trixie/amd64/docker.io/filelist)
+
+```sh
+mkdir -p "$HOME/.local/bin"
+ln -s /usr/bin/docker "$HOME/.local/bin/docker"
+ln -s /usr/share/docker.io/contrib/dockerd-rootless.sh "$HOME/.local/bin/dockerd-rootless.sh"
+PATH="$HOME/.local/bin:$PATH" /usr/share/docker.io/contrib/dockerd-rootless-setuptool.sh install
+```
+
+Check that Docker reports `name=rootless` and `systemd v2`, then pull the judge image into that daemon's image store.
+
+```sh
+export DOCKER_HOST="unix://$XDG_RUNTIME_DIR/docker.sock"
+docker info --format '{{json .SecurityOptions}} {{.CgroupDriver}} v{{.CgroupVersion}}'
+docker pull python:3.13-slim
+```
+
+Check the limits from inside a container started with the judge's options.
+
+```sh
+docker run --rm --pull=never --network=none --read-only --cap-drop=ALL \
+  --security-opt=no-new-privileges --user=65534:65534 --pids-limit=16 \
+  --memory=64m --memory-swap=64m --cpus=0.5 --ulimit=cpu=2:2 \
+  --ulimit=nofile=64:64 --log-driver=none python:3.13-slim sh -eu -c '
+    id
+    for limit in cpu.max memory.max memory.swap.max pids.max; do
+      printf "%s = " "$limit"
+      cat "/sys/fs/cgroup/$limit"
+    done
+  '
+```
+
+Expect UID and GID `65534`, followed by these limits. Resolve any differences before judging attendee code.
+
+```text
+cpu.max = 50000 100000
+memory.max = 67108864
+memory.swap.max = 0
+pids.max = 16
+```
+
+## Install the app
+
+Continue in the `codegolf` shell. If the VPS cannot access the GitHub repository, transfer a checkout to `/opt/code-golf/app` owned by `codegolf` and skip the clone command.
+
+```sh
+git clone https://github.com/Tokyo-Python/code-golf.git /opt/code-golf/app
+curl -fsSL https://astral.sh/uv/install.sh -o "$HOME/uv-install.sh"
+sh "$HOME/uv-install.sh"
+rm "$HOME/uv-install.sh"
+cd /opt/code-golf/app
+/opt/code-golf/.local/bin/uv sync --locked --no-dev
+(umask 077 && cp .env.example .env)
+```
+
+In the `codegolf` shell, edit `.env` and set `CODE_GOLF_EVENT_PASSCODE` to a unique event passcode. Share it privately with attendees. They still register with their own account credentials. To rotate the event passcode, edit `.env` and run `systemctl --user restart code-golf.service`. Attendees will need to unlock the event again.
 
 ## Run the app with systemd
 
-Create `/etc/systemd/system/code-golf.service` with the following contents.
+In the `codegolf` shell, create `~/.config/systemd/user/code-golf.service` alongside the rootless Docker unit. Systemd expands `%t` to the user's runtime directory.
 
 ```ini
 [Unit]
@@ -65,9 +120,7 @@ Requires=docker.service
 After=docker.service
 
 [Service]
-User=codegolf
-Group=codegolf
-SupplementaryGroups=docker
+Environment=DOCKER_HOST=unix://%t/docker.sock
 WorkingDirectory=/opt/code-golf/app
 ExecStart=/opt/code-golf/app/.venv/bin/code-golf --host 127.0.0.1 --port 8000 --secure-cookie
 Restart=on-failure
@@ -75,15 +128,16 @@ RestartSec=3
 UMask=0077
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=default.target
 ```
 
 The working directory determines where the app reads `.env` and creates `instance/contest.sqlite3`. For a custom round, add `--challenges /absolute/path/to/challenges.json` to `ExecStart` and make the file readable by `codegolf`.
 
 ```sh
-sudo systemctl daemon-reload
-sudo systemctl enable --now code-golf
-sudo systemctl status code-golf
+systemctl --user daemon-reload
+systemctl --user enable --now code-golf.service
+systemctl --user --no-pager status code-golf.service
+exit
 ```
 
 ## Enable HTTPS
@@ -131,22 +185,32 @@ Compare the p95 values for `browse_during_burst_ms` and `accepted_submission_ms`
 ### Check app and judge logs
 
 ```sh
-sudo journalctl -u code-golf -u caddy -f
+sudo journalctl -f _UID="$(id -u codegolf)" \
+  _SYSTEMD_USER_UNIT=code-golf.service _SYSTEMD_USER_UNIT=docker.service \
+  + _SYSTEMD_UNIT=caddy.service
 ```
 
 If the judge is unavailable, check that Docker is running and the service account can see the pre-pulled image.
 
 ```sh
-sudo systemctl status docker
-sudo -u codegolf -H docker image inspect python:3.13-slim
+sudo machinectl shell codegolf@
+```
+
+Inside the `codegolf` shell, check the daemon and image.
+
+```sh
+systemctl --user --no-pager status docker.service
+docker --host "unix://$XDG_RUNTIME_DIR/docker.sock" image inspect python:3.13-slim
+exit
 ```
 
 ## Shut down after the event
 
-Stop the app and proxy once play is over. To keep the results, create a SQLite backup and copy it off the VPS before deleting the server. The backup contains account records and private submissions as well as scores, so store it privately.
+Stop the app, judge, and proxy once play is over. To keep the results, create a SQLite backup and copy it off the VPS before deleting the server. The backup contains account records and private submissions as well as scores, so store it privately.
 
 ```sh
-sudo systemctl disable --now code-golf caddy
+sudo systemctl --user --machine=codegolf@.host disable --now code-golf.service docker.service
+sudo systemctl disable --now caddy.service
 umask 077
 sudo sqlite3 /opt/code-golf/app/instance/contest.sqlite3 '.dump' > contest-backup.sql
 ```
