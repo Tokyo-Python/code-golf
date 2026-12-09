@@ -7,6 +7,7 @@ from html import unescape
 import pytest
 
 from code_golf import create_app
+from code_golf.judge import CaseFailure
 
 PASSWORD = "test-password"
 PASSCODE = "meetup-test"
@@ -18,7 +19,11 @@ def app_factory(tmp_path, monkeypatch):
     monkeypatch.setenv("CODE_GOLF_EVENT_PASSCODE", PASSCODE)
     monkeypatch.setattr(
         "code_golf.judge",
-        lambda source, cases: "Wrong answer." if "# wrong" in source else None,
+        lambda source, cases: (
+            CaseFailure("Wrong answer on hidden test 1.", [-13], -26, "0")
+            if "# wrong" in source
+            else None
+        ),
     )
     return database, lambda: create_app(database=database)
 
@@ -60,8 +65,11 @@ def test_latest_and_best_survive_restarts_and_stay_private(app_factory):
     failure = post(client, path + "/submit", source=failed)
     assert failure.status_code == 422
     assert editor_values(failure) == (failed, best)
-    assert b"<dialog" in failure.data
-    assert b"Wrong answer." in failure.data
+    dialog = failure.data.split(b"<dialog", 1)[1].split(b"</dialog>", 1)[0]
+    assert b"Wrong answer on hidden test 1." in dialog
+    assert b"<pre>f(-13)</pre>" in dialog
+    assert b"<pre>-26</pre>" in dialog
+    assert b"<pre>0</pre>" in dialog
     assert editor_values(client.get("/challenge/reverse")) == ("", None)
 
     app = create()

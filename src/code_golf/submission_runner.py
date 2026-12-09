@@ -42,7 +42,7 @@ def format_error(error: BaseException) -> bytes:
 
 
 def main() -> int:
-    source, args, show_error = json.load(sys.stdin)
+    source, args = json.load(sys.stdin)
     namespace = {"__name__": "__submission__"}
 
     # Keep the return channel separate from anything the submission prints.
@@ -58,12 +58,11 @@ def main() -> int:
                 return UNSUPPORTED_RESULT
             output.write(encode_value(result))
         except BaseException as error:
-            if show_error:
-                # Exception formatting can itself call methods defined by the submission.
-                try:
-                    output.write(format_error(error))
-                except BaseException:
-                    pass
+            # Exception formatting can itself call methods defined by the submission.
+            try:
+                output.write(format_error(error))
+            except BaseException:
+                pass
             return SUBMISSION_ERROR
     return 0
 

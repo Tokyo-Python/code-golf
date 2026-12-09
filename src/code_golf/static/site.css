@@ -60,6 +60,10 @@ textarea::placeholder { color: var(--muted); }
 .submission-error::backdrop { background: rgb(0 0 0 / .55); }
 .submission-error-message { white-space: pre-wrap; overflow-wrap: anywhere; }
 .submission-error .submission-error-message { margin: 12px 0 20px; }
+.case-details { display: grid; gap: 10px; margin: 12px 0 16px; color: var(--text); }
+.case-details dt { font: .8rem var(--mono); color: var(--muted); }
+.case-details dd { margin: 0; }
+.case-details pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .standings p { font-size: .9rem; }
 .empty { margin-top: 14px; padding: 13px; border-radius: 8px; background: var(--surface); color: var(--muted); font-size: .88rem; }
 table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: .9rem; }

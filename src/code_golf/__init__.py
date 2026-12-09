@@ -419,7 +419,7 @@ def create_app(
                 challenge, source, error="Judge is busy. Please retry."
             ), 503
         try:
-            error = judge(source, [challenge["example"], *challenge["tests"]])
+            failure = judge(source, [challenge["example"], *challenge["tests"]])
         except JudgeUnavailable:
             return dashboard(
                 challenge,
@@ -428,8 +428,10 @@ def create_app(
             ), 503
         finally:
             judge_slots.release()
-        if error:
-            return dashboard(challenge, source, error=error), 422
+        if failure:
+            return dashboard(
+                challenge, source, error=failure.message, failure=failure
+            ), 422
         with db() as connection:
             result = connection.execute(
                 """

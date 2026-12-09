@@ -1,10 +1,12 @@
 """Run each test case in a fresh, restricted container."""
 
+import json
 import os
 import selectors
 import subprocess
 import tempfile
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4
 
@@ -26,7 +28,15 @@ class JudgeUnavailable(Exception):
     pass
 
 
-def run_case(source, args, *, show_error):
+@dataclass(frozen=True)
+class CaseFailure:
+    message: str
+    args: list
+    expected: object
+    actual: str | None = None
+
+
+def run_case(source, args) -> tuple[str | None, bytes | None]:
     name = f"code-golf-{uuid4().hex}"
     command = [
         "docker",
@@ -56,7 +66,7 @@ def run_case(source, args, *, show_error):
         RUNNER,
     ]
     with tempfile.TemporaryFile() as input_file:
-        input_file.write(encode_value([source, args, show_error]))
+        input_file.write(encode_value([source, args]))
         input_file.seek(0)
         try:
             process = subprocess.Popen(
@@ -94,9 +104,9 @@ def run_case(source, args, *, show_error):
                 return "Define a callable named f.", None
             if status == UNSUPPORTED_RESULT:
                 return "Return an integer, string, boolean, list, or None.", None
-            if status == SUBMISSION_ERROR and show_error and output:
+            if status == SUBMISSION_ERROR and output:
                 detail = output.decode("utf-8", errors="replace")
-                return f"Program exited with an error on the example.\n\n{detail}", None
+                return f"Program exited with an error.\n\n{detail}", None
             if status:
                 return "Program exited with an error.", None
             return None, bytes(output)
@@ -118,12 +128,23 @@ def run_case(source, args, *, show_error):
             stdout.close()
 
 
-def judge(source, cases):
+def judge(source, cases) -> CaseFailure | None:
     for number, case in enumerate(cases):
-        error, output = run_case(source, case["args"], show_error=number == 0)
+        args, expected = case["args"], case["expected"]
+        error, output = run_case(source, args)
+        case_name = f"hidden test {number}" if number else "the example"
         if error:
-            return error
-        if output != encode_value(case["expected"]):
-            case_name = f"hidden test {number}" if number else "the example"
-            return f"Wrong answer on {case_name}."
+            return CaseFailure(f"Failed on {case_name}.\n\n{error}", args, expected)
+        assert (
+            output is not None
+        )  # A successful run supplies its serialized return value.
+        if output == encode_value(expected):
+            continue
+        try:
+            actual = repr(json.loads(output))
+        except (ValueError, RecursionError):
+            return CaseFailure(
+                f"Could not read the result on {case_name}.", args, expected
+            )
+        return CaseFailure(f"Wrong answer on {case_name}.", args, expected, actual)
     return None

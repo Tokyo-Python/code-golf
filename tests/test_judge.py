@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from code_golf import load_challenges
-from code_golf.judge import IMAGE, judge
+from code_golf.judge import IMAGE, CaseFailure, judge
 
 CHALLENGES = Path(__file__).parents[1] / "src" / "code_golf" / "challenges.json"
 
@@ -83,41 +83,57 @@ def test_sample_challenges(docker_image, challenge_id, source):
         (
             "f=lambda:(1,)",
             {"args": [], "expected": [1]},
-            "Return an integer, string, boolean, list, or None.",
+            "Failed on the example.\n\nReturn an integer, string, boolean, list, or None.",
         ),
-        ("print(14)", {"args": [7], "expected": 14}, "Define a callable named f."),
+        (
+            "print(14)",
+            {"args": [7], "expected": 14},
+            "Failed on the example.\n\nDefine a callable named f.",
+        ),
         (
             "def f(): raise ValueError",
             {"args": [], "expected": None},
-            "Program exited with an error on the example.\n\nLine 1: ValueError",
+            "Failed on the example.\n\nProgram exited with an error.\n\nLine 1: ValueError",
         ),
         (
             "def f():\n return 1/0",
             {"args": [], "expected": None},
-            "Program exited with an error on the example.\n\n"
+            "Failed on the example.\n\nProgram exited with an error.\n\n"
             "Line 2: ZeroDivisionError: division by zero",
         ),
         (
             "def f(: pass",
             {"args": [], "expected": None},
-            "Program exited with an error on the example.\n\n"
+            "Failed on the example.\n\nProgram exited with an error.\n\n"
             "Line 1: SyntaxError: invalid syntax",
         ),
     ],
 )
 def test_return_contract(docker_image, source, case, error):
-    assert judge(source, [case]) == error
+    failure = judge(source, [case])
+    assert (failure.message if failure else None) == error
 
 
 def test_hidden_case_failure(docker_image):
-    cases = [{"args": [7], "expected": 14}, {"args": [3], "expected": 6}]
-    assert judge("f=lambda n:14", cases) == "Wrong answer on hidden test 1."
+    cases = [
+        {"args": [7], "expected": 14},
+        {"args": [3], "expected": 6},
+        {"args": [8], "expected": 16},
+    ]
+    assert judge("f=lambda n:14 if n==7 else None", cases) == CaseFailure(
+        "Wrong answer on hidden test 1.", [3], 6, "None"
+    )
 
 
-def test_hidden_case_exception_stays_private(docker_image):
-    cases = [{"args": [7], "expected": 14}, {"args": ["secret"], "expected": 6}]
-    source = "def f(n):\n if isinstance(n,str):raise ValueError(n)\n return n*2"
-    assert judge(source, cases) == "Program exited with an error."
+def test_hidden_case_exception(docker_image):
+    cases = [{"args": [7], "expected": 14}, {"args": [0], "expected": 0}]
+    source = "def f(n):\n return 98//n"
+    assert judge(source, cases) == CaseFailure(
+        "Failed on hidden test 1.\n\nProgram exited with an error.\n\n"
+        "Line 2: ZeroDivisionError: integer division or modulo by zero",
+        [0],
+        0,
+    )
 
 
 @pytest.mark.parametrize(

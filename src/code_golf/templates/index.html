@@ -26,6 +26,32 @@
     </tbody>
   </table>
 {% endmacro %}
+{% macro case_details(failure) %}
+  {% if failure %}
+    <dl class="case-details">
+      <div>
+        <dt>Test call</dt>
+        <dd>
+          <pre>f({{ failure.args | map("python_repr") | join(", ") }})</pre>
+        </dd>
+      </div>
+      <div>
+        <dt>Expected return value</dt>
+        <dd>
+          <pre>{{ failure.expected | python_repr }}</pre>
+        </dd>
+      </div>
+      {% if failure.actual is not none %}
+        <div>
+          <dt>Returned value</dt>
+          <dd>
+            <pre>{{ failure.actual }}</pre>
+          </dd>
+        </div>
+      {% endif %}
+    </dl>
+  {% endif %}
+{% endmacro %}
 {% block body %}
   <section class="intro">
     <h1>{{ styling.branding.title }}<span>.</span></h1>
@@ -76,9 +102,10 @@
                     placeholder="# Define f and return your answer"
                     required>{{ '\n' + source }}</textarea>
           {% if error %}
-            <p class="feedback error submission-error-message"
-               role="alert"
-               data-error-fallback>{{ error }}</p>
+            <div class="feedback" data-error-fallback>
+              <p class="error submission-error-message" role="alert">{{ error }}</p>
+              {{ case_details(failure) }}
+            </div>
             <button class="quiet view-error"
                     type="button"
                     aria-haspopup="dialog"
@@ -112,6 +139,7 @@
                   data-submission-error>
             <h2 id="submission-error-title">Submission failed</h2>
             <p class="submission-error-message" id="submission-error-message">{{ error }}</p>
+            {{ case_details(failure) }}
             <form method="dialog">
               <button class="button" autofocus>Back to editor</button>
             </form>

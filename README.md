@@ -40,7 +40,9 @@ Copy [the sample challenge set](src/code_golf/challenges.json) to your own JSON 
 
 Write each prompt as a request to define `f` and state its argument constraints and return type. Each example or test has an `args` array and an `expected` return value. For example, `{"args": [7], "expected": 14}` checks that `f(7)` returns the integer `14`. Use `[2, 3]` for two arguments, `[[2, 3]]` for one list argument, or `[]` for no arguments. Supported values are integers, strings, booleans, lists of supported values, and JSON `null` for Python `None`.
 
-Both `def f(...):` and `f = lambda ...` work. The judge calls the function separately for the example and each hidden case. It checks the return value and its type, including the type and order of list entries. Printed output is ignored. Expected answers stay on the host. Convert any old challenge file from `input` and `output` to `args` and `expected` before using it.
+Both `def f(...):` and `f = lambda ...` work. The judge calls the function separately for the example and each hidden case. It checks the return value and its type, including the type and order of list entries. Printed output is ignored. Expected answers stay on the host while the tests run. Convert any old challenge file from `input` and `output` to `args` and `expected` before using it.
+
+After a failed submission, the dialog shows the first failing case's function call and expected return value, along with the returned value or the error. This includes a hidden case when it is the first to fail.
 
 The server normalizes source line endings to LF and counts every UTF-8 byte, including the function definition, imports, type hints, spaces, and final newlines. The submission limit is 999 bytes. An unsolved hole costs 1,000 points, so a team starts a nine-hole round with 9,000 points. Solved holes contribute the team's shortest accepted byte count. The leaderboard includes every registered team, orders by total score from lowest to highest, and gives equal scores the same rank. Scores recorded before the 999-byte limit keep their original byte count.
 
