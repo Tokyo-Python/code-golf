@@ -53,11 +53,15 @@ def test_latest_and_best_survive_restarts_and_stay_private(app_factory):
     later = "f=lambda n:n*2 # a longer accepted solution for this challenge"
     failed = "f=lambda n:0 # wrong"
 
-    assert editor_values(post(client, path + "/submit", source=best)) == (best, best)
+    accepted = post(client, path + "/submit", source=best)
+    assert editor_values(accepted) == (best, best)
+    assert b"<dialog" not in accepted.data
     assert editor_values(post(client, path + "/submit", source=later)) == (later, best)
     failure = post(client, path + "/submit", source=failed)
     assert failure.status_code == 422
     assert editor_values(failure) == (failed, best)
+    assert b"<dialog" in failure.data
+    assert b"Wrong answer." in failure.data
     assert editor_values(client.get("/challenge/reverse")) == ("", None)
 
     app = create()

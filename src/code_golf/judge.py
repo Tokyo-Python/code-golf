@@ -8,7 +8,12 @@ import time
 from pathlib import Path
 from uuid import uuid4
 
-from .submission_runner import MISSING_FUNCTION, UNSUPPORTED_RESULT, encode_value
+from .submission_runner import (
+    MISSING_FUNCTION,
+    SUBMISSION_ERROR,
+    UNSUPPORTED_RESULT,
+    encode_value,
+)
 
 IMAGE = "python:3.13-slim"
 MAX_ARGS = 4096
@@ -21,7 +26,7 @@ class JudgeUnavailable(Exception):
     pass
 
 
-def run_case(source, args):
+def run_case(source, args, *, show_error):
     name = f"code-golf-{uuid4().hex}"
     command = [
         "docker",
@@ -51,7 +56,7 @@ def run_case(source, args):
         RUNNER,
     ]
     with tempfile.TemporaryFile() as input_file:
-        input_file.write(encode_value([source, args]))
+        input_file.write(encode_value([source, args, show_error]))
         input_file.seek(0)
         try:
             process = subprocess.Popen(
@@ -89,6 +94,9 @@ def run_case(source, args):
                 return "Define a callable named f.", None
             if status == UNSUPPORTED_RESULT:
                 return "Return an integer, string, boolean, list, or None.", None
+            if status == SUBMISSION_ERROR and show_error and output:
+                detail = output.decode("utf-8", errors="replace")
+                return f"Program exited with an error on the example.\n\n{detail}", None
             if status:
                 return "Program exited with an error.", None
             return None, bytes(output)
@@ -112,7 +120,7 @@ def run_case(source, args):
 
 def judge(source, cases):
     for number, case in enumerate(cases):
-        error, output = run_case(source, case["args"])
+        error, output = run_case(source, case["args"], show_error=number == 0)
         if error:
             return error
         if output != encode_value(case["expected"]):

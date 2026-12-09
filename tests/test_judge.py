@@ -89,7 +89,19 @@ def test_sample_challenges(docker_image, challenge_id, source):
         (
             "def f(): raise ValueError",
             {"args": [], "expected": None},
-            "Program exited with an error.",
+            "Program exited with an error on the example.\n\nLine 1: ValueError",
+        ),
+        (
+            "def f():\n return 1/0",
+            {"args": [], "expected": None},
+            "Program exited with an error on the example.\n\n"
+            "Line 2: ZeroDivisionError: division by zero",
+        ),
+        (
+            "def f(: pass",
+            {"args": [], "expected": None},
+            "Program exited with an error on the example.\n\n"
+            "Line 1: SyntaxError: invalid syntax",
         ),
     ],
 )
@@ -100,6 +112,12 @@ def test_return_contract(docker_image, source, case, error):
 def test_hidden_case_failure(docker_image):
     cases = [{"args": [7], "expected": 14}, {"args": [3], "expected": 6}]
     assert judge("f=lambda n:14", cases) == "Wrong answer on hidden test 1."
+
+
+def test_hidden_case_exception_stays_private(docker_image):
+    cases = [{"args": [7], "expected": 14}, {"args": ["secret"], "expected": 6}]
+    source = "def f(n):\n if isinstance(n,str):raise ValueError(n)\n return n*2"
+    assert judge(source, cases) == "Program exited with an error."
 
 
 @pytest.mark.parametrize(

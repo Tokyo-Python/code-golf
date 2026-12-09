@@ -16,6 +16,15 @@ if (editor) {
     updateCount();
     source.focus();
   });
+  const errorDialog = document.querySelector("[data-submission-error]");
+  if (errorDialog?.showModal) {
+    const viewError = editor.querySelector("[data-view-error]");
+    errorDialog.addEventListener("close", () => source.focus());
+    viewError.addEventListener("click", () => errorDialog.showModal());
+    errorDialog.showModal();
+    editor.querySelector("[data-error-fallback]").hidden = true;
+    viewError.hidden = false;
+  }
   if (button) {
     const originalLabel = button.innerHTML;
     editor.addEventListener("submit", () => {

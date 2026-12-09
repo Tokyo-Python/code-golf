@@ -54,6 +54,12 @@ textarea::placeholder { color: var(--muted); }
 .editor-footer p { color: var(--muted); font-size: .82rem; }
 .feedback { color: var(--success); padding: 10px 0; }
 .error { color: var(--accent); }
+.view-error { color: var(--accent); text-decoration: underline; margin-bottom: 12px; }
+.submission-error { width: min(480px, calc(100% - 24px)); color: var(--text); }
+.submission-error:not([open]) { display: none; }
+.submission-error::backdrop { background: rgb(0 0 0 / .55); }
+.submission-error-message { white-space: pre-wrap; overflow-wrap: anywhere; }
+.submission-error .submission-error-message { margin: 12px 0 20px; }
 .standings p { font-size: .9rem; }
 .empty { margin-top: 14px; padding: 13px; border-radius: 8px; background: var(--surface); color: var(--muted); font-size: .88rem; }
 table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: .9rem; }

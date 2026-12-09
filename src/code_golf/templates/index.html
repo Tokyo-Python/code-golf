@@ -75,7 +75,16 @@
                     autocapitalize="off"
                     placeholder="# Define f and return your answer"
                     required>{{ '\n' + source }}</textarea>
-          {% if error %}<p class="feedback error" role="alert">{{ error }}</p>{% endif %}
+          {% if error %}
+            <p class="feedback error submission-error-message"
+               role="alert"
+               data-error-fallback>{{ error }}</p>
+            <button class="quiet view-error"
+                    type="button"
+                    aria-haspopup="dialog"
+                    data-view-error
+                    hidden>View submission error</button>
+          {% endif %}
           {% for message in get_flashed_messages() %}<p class="feedback" role="status">{{ message }}</p>{% endfor %}
           <div class="editor-footer">
             <p>{% if challenge.revision in personal %}Personal best · {{ personal[challenge.revision] }} bytes{% else %}Up to {{ max_source }} UTF-8 bytes{% endif %}</p>
@@ -96,6 +105,18 @@
             {% endif %}
           </div>
         </form>
+        {% if error %}
+          <dialog class="panel submission-error"
+                  aria-labelledby="submission-error-title"
+                  aria-describedby="submission-error-message"
+                  data-submission-error>
+            <h2 id="submission-error-title">Submission failed</h2>
+            <p class="submission-error-message" id="submission-error-message">{{ error }}</p>
+            <form method="dialog">
+              <button class="button" autofocus>Back to editor</button>
+            </form>
+          </dialog>
+        {% endif %}
       </section>
     </div>
     <aside class="board" aria-label="Leaderboard">
