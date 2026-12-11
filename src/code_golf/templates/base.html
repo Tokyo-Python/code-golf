@@ -37,9 +37,10 @@
                 <button class="quiet">Sign out</button>
               </form>
             {% else %}
-              <a class="quiet" href="{{ url_for('account', action='login') }}">Sign in</a>
+              <a class="quiet"
+                 href="{{ url_for('account', action='login', challenge=account_challenge) }}">Sign in</a>
               <a class="button compact"
-                 href="{{ url_for('account', action='register') }}">Register</a>
+                 href="{{ url_for('account', action='register', challenge=account_challenge) }}">Register</a>
             {% endif %}
           </nav>
         {% endif %}

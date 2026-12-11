@@ -34,10 +34,15 @@ def post(client, path, **data):
     return client.post(path, data=data, follow_redirects=True)
 
 
-def sign_in(app, name, action):
+def guest_client(app):
     client = app.test_client()
     client.get("/event-access")
     post(client, "/event-access", passcode=PASSCODE)
+    return client
+
+
+def sign_in(app, name, action):
+    client = guest_client(app)
     response = post(client, f"/account/{action}", name=name, password=PASSWORD)
     assert b"Sign out" in response.data
     return client
@@ -48,6 +53,47 @@ def editor_values(response):
     source = re.search(r"<textarea\b[^>]*>\n(.*?)</textarea>", body, re.S)
     restore = re.search(r'data-restore-best="([^"]*)"', body)
     return unescape(source[1]), json.loads(unescape(restore[1])) if restore else None
+
+
+@pytest.mark.parametrize("action", ["register", "login"])
+def test_account_returns_to_the_selected_challenge(app_factory, action):
+    _, create = app_factory
+    app = create()
+    if action == "login":
+        sign_in(app, "Team One", "register")
+    client = guest_client(app)
+    path = "/challenge/reverse"
+    login_url = b"/account/login?challenge=reverse"
+    register_url = b"/account/register?challenge=reverse"
+    page = client.get(path)
+    assert b'href="' + login_url + b'"' in page.data
+    assert b'href="' + register_url + b'"' in page.data
+    account_path = f"/account/{action}?challenge=reverse"
+    invalid = post(client, account_path, name="?", password="wrong")
+    assert b'role="alert"' in invalid.data
+    assert b'href="/challenge/reverse"' in invalid.data
+    assert b'href="' + (login_url if action == "register" else register_url) + b'"' in (
+        invalid.data
+    )
+    assert f'action="{account_path}"'.encode() in invalid.data
+
+    success = post(client, account_path, name="Team One", password=PASSWORD)
+    assert success.request.path == path
+    assert b"data-resume-draft" in success.data
+    assert b"Sign out" in success.data
+
+
+def test_account_ignores_unknown_return_challenge(app_factory):
+    _, create = app_factory
+    client = guest_client(create())
+    response = post(
+        client,
+        "/account/register?challenge=//example.org",
+        name="Team One",
+        password=PASSWORD,
+    )
+    assert response.request.path == "/"
+    assert b"data-resume-draft" not in response.data
 
 
 def test_latest_and_best_survive_restarts_and_stay_private(app_factory):

@@ -3,9 +3,11 @@
 {% block title %}{{ 'Register' if registering else 'Sign in' }}{% endblock %}
 {% block body %}
   <section class="panel account">
-    <a class="back" href="{{ url_for('index') }}">← Back to challenges</a>
+    <a class="back"
+       href="{{ url_for('index', identifier=account_challenge) }}">← Back to {{ 'challenge' if account_challenge else 'challenges' }}</a>
     <h1>{{ 'Register' if registering else 'Sign in' }}</h1>
-    <form method="post">
+    <form method="post"
+          action="{{ url_for('account', action=action, challenge=account_challenge) }}">
       <input type="hidden" name="csrf" value="{{ session.csrf }}">
       <label for="name">Player name</label>
       <input id="name"
@@ -24,6 +26,12 @@
       {% if error %}<p class="feedback error" role="alert">{{ error }}</p>{% endif %}
       <button class="button">{{ 'Create account' if registering else 'Sign in' }}</button>
     </form>
-    <p>{% if registering %}Already registered? <a href="{{ url_for('account', action='login') }}">Sign in</a>{% else %}New player? <a href="{{ url_for('account', action='register') }}">Register</a>{% endif %}</p>
+    <p>
+      {% if registering %}
+        Already registered? <a href="{{ url_for('account', action='login', challenge=account_challenge) }}">Sign in</a>
+      {% else %}
+        New player? <a href="{{ url_for('account', action='register', challenge=account_challenge) }}">Register</a>
+      {% endif %}
+    </p>
   </section>
 {% endblock %}

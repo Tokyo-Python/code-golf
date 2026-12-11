@@ -317,6 +317,7 @@ def create_app(
                 "index.html",
                 challenges=challenges.values(),
                 challenge=challenge,
+                account_challenge=challenge["id"],
                 source=source or "",
                 best_source=best_source,
                 standings=standings,
@@ -337,12 +338,18 @@ def create_app(
         challenge = challenges.get(identifier or next(iter(challenges)))
         if challenge is None:
             abort(404)
-        return dashboard(challenge)
+        return dashboard(
+            challenge,
+            resume_draft="player_id" in session and request.args.get("resume") == "1",
+        )
 
     @app.route("/account/<action>", methods=["GET", "POST"])
     def account(action):
         if action not in ("register", "login"):
             abort(404)
+        account_challenge = request.args.get("challenge")
+        if account_challenge not in challenges:
+            account_challenge = None
         error = None
         name = ""
         if request.method == "POST":
@@ -379,9 +386,19 @@ def create_app(
                         player_id=player["id"],
                         name=player["name"],
                     )
+                    if account_challenge is not None:
+                        return redirect(
+                            url_for("index", identifier=account_challenge, resume=1)
+                        )
                     return redirect(url_for("index"))
                 error = "Name or password is incorrect."
-        return render_template("account.html", action=action, name=name, error=error)
+        return render_template(
+            "account.html",
+            action=action,
+            name=name,
+            error=error,
+            account_challenge=account_challenge,
+        )
 
     @app.post("/logout")
     def logout():
@@ -394,7 +411,7 @@ def create_app(
         if challenge is None:
             abort(404)
         if "player_id" not in session:
-            return redirect(url_for("account", action="login"))
+            return redirect(url_for("account", action="login", challenge=identifier))
         source = (
             request.form.get("source", "").replace("\r\n", "\n").replace("\r", "\n")
         )

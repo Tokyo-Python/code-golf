@@ -88,18 +88,23 @@
       <section class="panel editor">
         <form method="post"
               action="{{ url_for('submit', identifier=challenge.id) }}"
-              data-editor>
+              data-editor
+              data-challenge-revision="{{ challenge.revision }}"
+              data-draft-owner="{{ session.get('player_id', 'guest') }}"
+              {% if resume_draft %}data-resume-draft{% endif %}>
           <input type="hidden" name="csrf" value="{{ session.csrf }}">
           <div class="editor-heading">
             <label for="source">Your Python solution</label>
             <output for="source" data-byte-count>0 bytes</output>
           </div>
+          {% if not session.player_id %}<p id="editor-account-note">Sign in or register to submit your solution.</p>{% endif %}
           <textarea name="source"
                     id="source"
                     rows="7"
                     spellcheck="false"
                     autocapitalize="off"
                     placeholder="# Define f and return your answer"
+                    {% if not session.player_id %}aria-describedby="editor-account-note"{% endif %}
                     required>{{ '\n' + source }}</textarea>
           {% if error %}
             <div class="feedback" data-error-fallback>
@@ -128,7 +133,7 @@
               </div>
             {% else %}
               <a class="button"
-                 href="{{ url_for('account', action='register') }}">Register to submit <span aria-hidden="true">→</span></a>
+                 href="{{ url_for('account', action='register', challenge=challenge.id) }}">Register to submit <span aria-hidden="true">→</span></a>
             {% endif %}
           </div>
         </form>
