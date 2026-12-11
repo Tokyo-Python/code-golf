@@ -9,7 +9,7 @@ Run one instance on a dedicated Debian 13 VPS. Caddy serves HTTPS and forwards r
 - Set a public DNS A record for a hostname such as `golf.example.org`. Add an AAAA record only if the VPS also serves working public IPv6.
 - Allow inbound TCP 80 and 443 for Caddy. Restrict SSH to organizers using SSH keys and limit source IPs where practical. Leave TCP 8000 closed to the public. Allow outbound DNS and HTTPS for certificate issuance and downloads.
 
-The app judges **two submissions at a time**. Each submission starts a fresh container for the example and each hidden test, in sequence. If both slots are occupied, the app can return **Judge is busy. Please retry.** Ask attendees to wait a few seconds before retrying. More VPS hardware can reduce contention but does not change the two-slot limit.
+The app judges **three submissions at a time**. Each submission starts a fresh container for the example and each hidden test, in sequence. Each container is capped at 0.5 vCPU, so three active judges can use up to 1.5 vCPUs in total. If all three slots are occupied, the app returns **Judge is busy. Please retry.** Ask attendees to wait a few seconds before retrying.
 
 ## Check for Nginx before installing Caddy
 

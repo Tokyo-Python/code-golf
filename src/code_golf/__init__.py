@@ -165,7 +165,7 @@ def create_app(
         Path(database) if database else Path.cwd() / "instance" / "contest.sqlite3"
     )
     database.parent.mkdir(parents=True, exist_ok=True)
-    judge_slots = BoundedSemaphore(2)
+    judge_slots = BoundedSemaphore(3)
 
     @app.context_processor
     def styling_context():
