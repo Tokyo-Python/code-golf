@@ -2,6 +2,7 @@ import argparse
 import hashlib
 import hmac
 import json
+import logging
 import os
 import re
 import secrets
@@ -23,7 +24,7 @@ from flask import (
     session,
     url_for,
 )
-from waitress import serve
+from waitress.server import MultiSocketServer, create_server
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .judge import MAX_ARGS, MAX_OUTPUT, JudgeUnavailable, judge
@@ -491,4 +492,17 @@ def main():
         )
     except (EventPasscodeMissing, StylingError) as error:
         parser.error(str(error))
-    serve(app, host=options.host, port=options.port, max_request_body_size=65_536)
+    logging.basicConfig()
+    server = create_server(
+        app, host=options.host, port=options.port, max_request_body_size=65_536
+    )
+    if isinstance(server, MultiSocketServer):
+        listeners = server.effective_listen
+    else:
+        listeners = [server.getsockname()]
+    for host, port in listeners:
+        host = {"0.0.0.0": "127.0.0.1", "::": "::1"}.get(host, host)
+        if ":" in host:
+            host = f"[{host}]"
+        print(f"Code Golf is running at http://{host}:{port}", flush=True)
+    server.run()
