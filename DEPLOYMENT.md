@@ -142,6 +142,13 @@ exit
 
 ## Enable HTTPS
 
+If your VPS uses UFW, run these commands on the VPS to allow HTTP and HTTPS traffic to Caddy.
+
+```sh
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
+```
+
 Replace `/etc/caddy/Caddyfile` with the following, using your actual DNS hostname.
 
 ```caddyfile
